@@ -100,13 +100,13 @@ namespace capi
 
     if (buf != nullptr) {
       fieldBuf.wrap((*buf)[index], (*buf)[index].size());
-      this->lastValueNull = fieldBuf ? BIT_LAST_FIELD_NOT_NULL : BIT_LAST_FIELD_NULL;
-      length = static_cast<uint32_t>(fieldBuf.size());
+      this->lastValueNull= fieldBuf ? BIT_LAST_FIELD_NOT_NULL : BIT_LAST_FIELD_NULL;
+      length= static_cast<uint32_t>(fieldBuf.size());
     }
     else {
-      length = bind[index].length_value;
+      length= bind[index].length_value < bind[index].buffer_length ? bind[index].length_value : bind[index].buffer_length;
       fieldBuf.wrap(static_cast<char*>(bind[index].buffer), length);
-      this->lastValueNull = bind[index].is_null_value ? BIT_LAST_FIELD_NULL : BIT_LAST_FIELD_NOT_NULL;
+      this->lastValueNull= bind[index].is_null_value ? BIT_LAST_FIELD_NULL : BIT_LAST_FIELD_NOT_NULL;
     }
   }
 
