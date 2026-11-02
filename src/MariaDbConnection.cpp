@@ -82,11 +82,6 @@ namespace mariadb
   }
 
 
-  SQLString MariaDbConnection::quoteIdentifier(const SQLString& string) {
-    return "`" + replace(string, "`", "``") + "`";
-  }
-
-
   SQLString MariaDbConnection::unquoteIdentifier(SQLString& string)
   {
     if (string.startsWith("`") && string.endsWith("`") && string.length() >= 2) {

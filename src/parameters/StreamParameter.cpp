@@ -48,7 +48,7 @@ namespace mariadb
   }
 
 
-  void StreamParameter::writeTo(SQLString& str, capi::MYSQL* handle)
+  void StreamParameter::writeTo(SQLString& str, Protocol* protocol)
   {
     if (is.fail()) {
       str.append("NULL");
@@ -72,7 +72,7 @@ namespace mariadb
       if (readCount > 0)
       {
         readTotal-= static_cast<size_t>(readCount);
-        Utils::escapeData(handle, buffer, static_cast<size_t>(readCount), noBackslashEscapes, str);
+        protocol->escapeData(buffer, static_cast<size_t>(readCount), str);
       }
     } while (readTotal > 0 && readCount > 0);
 

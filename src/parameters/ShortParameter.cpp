@@ -31,7 +31,7 @@ namespace mariadb
   }
 
 
-  void ShortParameter::writeTo(SQLString& str, capi::MYSQL*)
+  void ShortParameter::writeTo(SQLString& str, Protocol*)
   {
     str.append(std::to_string(value));
   }

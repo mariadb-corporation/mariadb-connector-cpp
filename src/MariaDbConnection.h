@@ -86,7 +86,6 @@ private:
 public:
   MariaDbConnection(Shared::Protocol& protocol);
   static MariaDbConnection* newConnection(UrlParser& urlParser, GlobalStateInfo* globalInfo);
-  static SQLString quoteIdentifier(const SQLString& string);
   static SQLString unquoteIdentifier(SQLString& string);
   ~MariaDbConnection();
 //protected:

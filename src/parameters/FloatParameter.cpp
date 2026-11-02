@@ -30,7 +30,7 @@ namespace mariadb
   {
   }
 
-  void FloatParameter::writeTo(SQLString& str, capi::MYSQL*)
+  void FloatParameter::writeTo(SQLString& str, Protocol*)
   {
     str.append(std::to_string(value));
   }
