@@ -716,7 +716,7 @@ namespace mariadb
     std::vector<std::vector<Unique::ParameterHolder>>& parameterList,
     bool rewriteValues)
   {
-    std::size_t index= currentIndex, capacity= StringImp::get(pos).capacity(), estimatedLength;
+    std::size_t index= currentIndex, capacity= pos.capacity(), estimatedLength;
     std::vector<Unique::ParameterHolder> &parameters= parameterList[index++];
 
     const SQLString &firstPart= queryParts[1];
@@ -1989,7 +1989,6 @@ namespace mariadb
     }
   }
 
-
   /**
    * Is the connection closed.
    *
@@ -2009,14 +2008,93 @@ namespace mariadb
   }
 
 
+  SQLString Protocol::escapeString(const SQLString& value)
+  {
+    return escapeQuote(value, '\'', !noBackslashEscapes());
+  }
+
+
+  SQLString Protocol::escapeString(const char* value, std::size_t length)
+  {
+    return escapeQuote(value, length, '\'', !noBackslashEscapes());
+  }
+
+
+  void Protocol::escapeData(const char* in, std::size_t len, SQLString& realOut)
+  {
+    auto offset= realOut.length();
+    realOut.resize(offset + len*2);
+
+    realOut.resize(offset + mysql_real_escape_string(connection.get(),
+      const_cast<char*>(realOut.data() + offset), in, static_cast<unsigned long>(len)));
+  }
+
+
+  SQLString Protocol::quoteIdentifier(const SQLString& identifier)
+  {
+    // Backslash is not special inside of the quoted identifier
+    return "`" + escapeQuote(identifier, '`', false) + "`";
+  }
+
+
+  SQLString Protocol::quoteIdentifier(const char* identifier, std::size_t length)
+  {
+    return "`" + escapeQuote(identifier, length, '`', false) + "`";
+  }
+
+
+  /* Doubles quote chars and, if requested, backslashes in the single byte characters of the value.
+     Multibyte characters of the connection charset are copied as they are */
+  SQLString Protocol::escapeQuote(const SQLString& in, char quote, bool escapeBackslash)
+  {
+    return escapeQuote(in.c_str(), in.length(), quote, escapeBackslash);
+  }
+
+  /* Same as above, but for a (not necessarily null-terminated) C string of the given length */
+  SQLString Protocol::escapeQuote(const char* in, std::size_t length, char quote, bool escapeBackslash)
+  {
+    MY_CHARSET_INFO csInfo;
+    mysql_get_character_set_info(connection.get(), &csInfo);
+    const MARIADB_CHARSET_INFO* cs= mariadb_get_charset_by_nr(csInfo.number);
+
+    std::string out;
+
+    out.reserve(length + length/8 + 8);
+
+    const char* inEnd= in + length;
+
+    for (const char* it= in; it != inEnd;) {
+      unsigned int charLen= 1;
+
+      if (cs != nullptr && cs->mb_charlen != nullptr) {
+        charLen= cs->mb_charlen(static_cast<unsigned char>(*it));
+      }
+      if (charLen > 1) {
+        // Multibyte character is copied as is. Not going beyond the string end in case of the truncated one
+        const char* charEnd= it + std::min<std::ptrdiff_t>(charLen, inEnd - it);
+        out.append(it, charEnd);
+        it= charEnd;
+        continue;
+      }
+      if (*it == quote) {
+        out.push_back(quote);
+        out.push_back(quote);
+      }
+      else if (*it == '\\' && escapeBackslash) {
+        out.append("\\\\");
+      }
+      else {
+        out.push_back(*it);
+      }
+      ++it;
+    }
+    return SQLString(out.c_str(), out.length());
+  }
+
+
   bool Protocol::mustBeMasterConnection()
   {
     return true;
-  }
-
-  bool Protocol::noBackslashEscapes()
-  {
-    return ((serverStatus & SERVER_STATUS_NO_BACKSLASH_ESCAPES) != 0);
   }
 
 

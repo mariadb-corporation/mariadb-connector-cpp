@@ -125,7 +125,7 @@ public:
 
   ServerPrepareResult* prepare(const SQLString& sql);
   bool getAutocommit();
-  bool noBackslashEscapes();
+  inline bool noBackslashEscapes() { return ((serverStatus & SERVER_STATUS_NO_BACKSLASH_ESCAPES) != 0); }
   //void connect(); //not used
   bool inTransaction();
   void close();
@@ -218,6 +218,14 @@ public:
   bool hasSpOutparams();
   void setServerStatus(uint32_t serverStatus);
   uint32_t getServerStatus();
+  /* Escapes the string for use inside of the single quotes in the query, taking connection charset and sql_mode into account */
+  virtual SQLString escapeString(const SQLString& value);
+  virtual SQLString escapeString(const char* value, std::size_t length);
+  /* Appends escaped binary/text data to the out. Charset of the connection and sql_mode are taken into account */
+  virtual void escapeData(const char* in, std::size_t len, SQLString& out);
+  /* Quotes identifier with backticks, escaping backticks inside of it, taking connection charset into account */
+  virtual SQLString quoteIdentifier(const SQLString& identifier);
+  virtual SQLString quoteIdentifier(const char* identifier, std::size_t length);
   void removeHasMoreResults();
   void setHasWarnings(bool hasWarnings);
   ServerPrepareResult* addPrepareInCache(const SQLString& key, ServerPrepareResult* serverPrepareResult);
@@ -230,6 +238,8 @@ public:
 
 private:
   void commitReturnAutocommit(bool justReadMultiSendResults=false);
+  SQLString escapeQuote(const SQLString& value, char quote, bool escapeBackslash);
+  SQLString escapeQuote(const char* value, std::size_t length, char quote, bool escapeBackslash);
 
 public:
   void safeRealQuery(const SQLString& sql);

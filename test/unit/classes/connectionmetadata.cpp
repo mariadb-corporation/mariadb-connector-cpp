@@ -2621,5 +2621,98 @@ void connectionmetadata::concpp161()
   }
 }
 
+/* CONCPP-171 In some multibyte charsets(GBK, BIG5, SJIS...) a backslash can be the trail byte of a multibyte character.
+   Escaping that is not aware of the connection charset takes such backslash for a standalone one and escapes it,
+   and the server, that sees the character and thus the escaping backslash standing alone, treats it as an escape
+   character for the following (escaped by the connector) quote. That closes the string literal in the query
+   and allows SQL injection. Testing it on one of the methods using the escaping function */
+void connectionmetadata::concpp171()
+{
+  sql::ConnectOptionsMap opts;
+  opts["useCharacterEncoding"]= sql::SQLString("gbk");
+
+  Connection gbkCon;
+  try {
+    gbkCon.reset(unit_fixture::getConnection(&opts));
+  }
+  catch (sql::SQLException& e) {
+    logMsg("Server does not support gbk charset, skipping the test: " + std::string(e.what()));
+    return;
+  }
+
+  createSchemaObject("TABLE", "concpp_escmb", "(id INT, UNIQUE KEY concpp_escmb_idx(id))");
+
+  DatabaseMetaData dbmeta(gbkCon->getMetaData());
+
+  /* Making sure the test is able to see the index at all */
+  res.reset(dbmeta->getIndexInfo(gbkCon->getCatalog(), gbkCon->getSchema(), "concpp_escmb", false, false));
+  ASSERT(res->next());
+  ASSERT_EQUALS("concpp_escmb_idx", res->getString("INDEX_NAME"));
+  res.reset();
+
+  /* 0xBF 0x5C is a single character in GBK. The rest turns the condition on the table name to be always true, and
+     comments out the remaining part of the query, if the quote is not escaped properly. In that case the method returns
+     indexes of all tables. */
+  const sql::SQLString injection("\xBF" "\x5C" "' OR 1=1 -- ");
+
+  res.reset(dbmeta->getIndexInfo(gbkCon->getCatalog(), gbkCon->getSchema(), injection, false, false));
+  ASSERT(!res->next());
+}
+
+/* CONCPP-171 The same for the identifiers. 0x60(backtick) can be a trail byte in the multibyte charsets, too.
+   Unaware of the charset quoting of the identifier doubles it, and the server takes the first of them as the closing
+   quote. createDatabaseIfNotExist is the way to get the schema name quoted, that is observable from the outside */
+void connectionmetadata::conncpp171_2_identifier()
+{
+  // 0xBF 0x60 is a single character in GBK
+  const sql::SQLString dbName("concpp171_2_\xBF" "\x60");
+  const sql::SQLString dropSql("DROP DATABASE IF EXISTS `" + dbName + "`");
+  sql::ConnectOptionsMap opts;
+  opts["useCharacterEncoding"]= sql::SQLString("gbk");
+
+  Connection gbkCon;
+  try {
+    gbkCon.reset(unit_fixture::getConnection(&opts));
+  }
+  catch (sql::SQLException& e) {
+    logMsg("Server does not support gbk charset, skipping the test: " + std::string(e.what()));
+    return;
+  }
+  Statement gbkStmt(gbkCon->createStatement());
+  gbkStmt->execute(dropSql);
+
+  // The schema in the URL - the standard getConnection() of the fixture would use the default one
+  sql::ConnectOptionsMap props(commonProperties);
+  props["user"]= user;
+  props["password"]= passwd;
+  props["useTls"]= useTls ? "true" : "false";
+  props["useCharacterEncoding"]= sql::SQLString("gbk");
+  props["createDatabaseIfNotExist"]= sql::SQLString("true");
+
+  Connection dbCon;
+  bool connected= false;
+  sql::SQLString connError;
+  try {
+    dbCon.reset(sql::DriverManager::getConnection(urlWithoutSchema + "/" + dbName, props));
+    connected= true;
+  }
+  catch (sql::SQLException& e) {
+    connError= e.what();
+  }
+
+  // Cleaning up first, so the failed assertion does not leave the schema behind
+  int schemaCount= 0;
+  dbCon.reset();
+  res.reset(gbkStmt->executeQuery("SELECT COUNT(*) FROM INFORMATION_SCHEMA.SCHEMATA WHERE SCHEMA_NAME='" + dbName + "'"));
+  if (res->next()) {
+    schemaCount= res->getInt(1);
+  }
+  res.reset();
+  gbkStmt->execute(dropSql);
+
+  ASSERT_MESSAGE(connected, "Could not connect with the schema name containing multibyte character: " + connError);
+  ASSERT_EQUALS(1, schemaCount);
+}
+
 } /* namespace connectionmetadata */
 } /* namespace testsuite */
