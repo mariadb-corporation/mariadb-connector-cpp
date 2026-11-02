@@ -143,6 +143,12 @@ public:
   virtual Shared::mutex& getLock()=0;
   virtual void setServerStatus(uint32_t serverStatus)=0;
   virtual uint32_t getServerStatus()=0;
+  /* Escapes the string for use inside of the single quotes in the query, taking connection charset into account */
+  virtual SQLString escapeString(const SQLString& value)=0;
+  /* Appends escaped binary/text data to the out. Charset of the connection and sql_mode are taken into account */
+  virtual void escapeData(const char* in, std::size_t len, SQLString& out)=0;
+  /* Quotes identifier with backticks, escaping backticks inside of it, taking connection charset into account */
+  virtual SQLString quoteIdentifier(const SQLString& identifier)=0;
   virtual void removeHasMoreResults()=0;
   virtual void setHasWarnings(bool hasWarnings)=0;
   virtual ServerPrepareResult* addPrepareInCache(const SQLString& key, ServerPrepareResult* serverPrepareResult)=0;

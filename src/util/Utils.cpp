@@ -57,41 +57,6 @@ namespace mariadb
   }
 
   /**
-    * Escape String.
-    *
-    * @param value value to escape
-    * @param noBackslashEscapes must backslash be escaped
-    * @return escaped string.
-    */
-  SQLString Utils::escapeString(const SQLString& value, bool noBackslashEscapes)
-  {
-    if (!(value.find_first_of('\'') != std::string::npos)){
-      if (noBackslashEscapes){
-        return value;
-      }
-      if (!(value.find_first_of('\\') != std::string::npos)){
-        return value;
-      }
-    }
-    SQLString escaped= replace(value, "'", "''");
-    if (noBackslashEscapes){
-      return escaped;
-    }
-    return replace(escaped, "\\", "\\\\");
-  }
-
-  void Utils::escapeData(capi::MYSQL* conn, const char* in, size_t len, bool noBackslashEscapes, SQLString& out)
-  {
-    std::string &realOut= StringImp::get(out);
-    auto offset= realOut.length();
-    realOut.resize(offset + len*2);
-
-    realOut.resize(offset + capi::mysql_real_escape_string(conn,
-      const_cast<char*>(realOut.data() + offset), in, static_cast<unsigned long>(len)));
-  }
-
-
-  /**
     * Copies the original byte array content to a new byte array. The resulting byte array is always
     * "length" size. If length is smaller than the original byte array, the resulting byte array is
     * truncated. If length is bigger than the original byte array, the resulting byte array is filled

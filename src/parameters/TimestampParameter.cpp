@@ -40,7 +40,7 @@ namespace mariadb
   }
 
 
-  void TimestampParameter::writeTo(SQLString& str, capi::MYSQL*)
+  void TimestampParameter::writeTo(SQLString& str, Protocol*)
   {
     str.append(QUOTE);
     str.append(ts);

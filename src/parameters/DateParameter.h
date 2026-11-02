@@ -40,7 +40,7 @@ class DateParameter  : public ParameterHolder {
 public:
   DateParameter( const Date&date, TimeZone* timeZone, Shared::Options& options);
   void writeTo(PacketOutputStream& os);
-  void writeTo(SQLString& os, capi::MYSQL*);
+  void writeTo(SQLString& os, Protocol*);
 
 private:
   const char * dateByteFormat();

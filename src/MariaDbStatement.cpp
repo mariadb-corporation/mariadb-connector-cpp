@@ -373,7 +373,7 @@ namespace mariadb
       {
         result= result.substr(1, result.size() - 2);
       }
-      return "`" + replace(result, "`", "``") + "`";
+      return connection->getProtocol()->quoteIdentifier(result);
     }
   }
 
