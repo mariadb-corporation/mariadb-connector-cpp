@@ -37,7 +37,7 @@ namespace mariadb
   }
 
 
-  void LocalTimeParameter::writeTo(SQLString& str, capi::MYSQL*)
+  void LocalTimeParameter::writeTo(SQLString& str, Protocol*)
   {
     str.append(QUOTE);
     str.append(time);

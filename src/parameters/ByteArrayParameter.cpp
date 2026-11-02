@@ -33,10 +33,10 @@ namespace sql
   }
 
 
-  void ByteArrayParameter::writeTo(SQLString& str, capi::MYSQL* handle)
+  void ByteArrayParameter::writeTo(SQLString& str, Protocol* protocol)
   {
     str.append(BINARY_INTRODUCER);
-    Utils::escapeData(handle, bytes.arr, static_cast<size_t>(bytes.size()), false/* it's not used - should be removed */, str);
+    protocol->escapeData(bytes.arr, static_cast<size_t>(bytes.size()), str);
     str.append(QUOTE);
   }
 

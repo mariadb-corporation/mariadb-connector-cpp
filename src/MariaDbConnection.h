@@ -1,5 +1,5 @@
 /************************************************************************************
-   Copyright (C) 2020,2023 MariaDB Corporation AB
+   Copyright (C) 2020,2026 MariaDB Corporation AB
 
    This library is free software; you can redistribute it and/or
    modify it under the terms of the GNU Library General Public
@@ -25,7 +25,6 @@
 #include <mutex>
 
 #include "MariaDbStatement.h"
-//#include "ClientSidePreparedStatement.h"
 
 #include "Connection.hpp"
 #include "Statement.hpp"
@@ -88,7 +87,6 @@ private:
 public:
   MariaDbConnection(Shared::Protocol& protocol);
   static MariaDbConnection* newConnection(Shared::UrlParser& urlParser, GlobalStateInfo* globalInfo);
-  static SQLString quoteIdentifier(const SQLString& string);
   static SQLString unquoteIdentifier(SQLString& string);
   ~MariaDbConnection();
 //protected:

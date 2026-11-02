@@ -135,6 +135,18 @@ namespace capi
   public:
     void setServerStatus(uint32_t serverStatus);
     uint32_t getServerStatus();
+    /**
+     * Escapes the string to be put into the single quotes in the query. Multibyte characters of the connection
+     * charset are copied as is - e.g. in GBK 0x5C can be a trail byte, and must not be taken for backslash
+     */
+    SQLString escapeString(const SQLString& value);
+    /** Appends escaped data to the out, using mysql_real_escape_string, i.e. connection charset aware */
+    void escapeData(const char* in, std::size_t len, SQLString& out);
+    /** Quotes identifier with backticks, multibyte characters are treated the same way as in escapeString */
+    SQLString quoteIdentifier(const SQLString& identifier);
+  private:
+    SQLString escapeChars(const SQLString& value, char quote, bool escapeBackslash);
+  public:
     void removeHasMoreResults();
     void connect();
 
