@@ -133,6 +133,9 @@ public:
   std::mutex *const getLock();
   void setServerStatus(uint32_t serverStatus);
   uint32_t getServerStatus();
+  SQLString escapeString(const SQLString& value);
+  void escapeData(const char* in, std::size_t len, SQLString& out);
+  SQLString quoteIdentifier(const SQLString& identifier);
   void removeHasMoreResults();
   void setHasWarnings(bool hasWarnings);
   ServerPrepareResult* addPrepareInCache(const SQLString& key, ServerPrepareResult* serverPrepareResult);

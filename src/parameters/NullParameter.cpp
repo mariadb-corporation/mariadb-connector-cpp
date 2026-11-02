@@ -38,7 +38,7 @@ namespace mariadb
   }
 
 
-  void NullParameter::writeTo(SQLString& str, capi::MYSQL*)
+  void NullParameter::writeTo(SQLString& str, Protocol*)
   {
     str.append(_NULL);
   }

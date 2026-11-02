@@ -37,7 +37,7 @@ class ByteArrayParameter  : public ParameterHolder {
 
 public:
   ByteArrayParameter(const sql::bytes &bytes, bool noBackslashEscapes);
-  void writeTo(SQLString& str, capi::MYSQL* conn) override;
+  void writeTo(SQLString& str, Protocol*) override;
   void  writeTo(PacketOutputStream& str);
   int64_t getApproximateTextProtocolLength() const;
   void writeBinary(PacketOutputStream& pos);

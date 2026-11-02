@@ -44,10 +44,10 @@ namespace mariadb
   }
 
 
-  void StringParameter::writeTo(SQLString& str, capi::MYSQL* handle)
+  void StringParameter::writeTo(SQLString& str, Protocol* protocol)
   {
     str.append(QUOTE);
-    Utils::escapeData(handle, stringValue.c_str(), stringValue.length(), noBackslashEscapes, str);
+    protocol->escapeData(stringValue.c_str(), stringValue.length(), str);
     str.append(QUOTE);
   }
 

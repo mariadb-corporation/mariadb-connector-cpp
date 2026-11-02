@@ -581,6 +581,21 @@ namespace mariadb
 	  return protocol->getServerStatus();
 	}
 
+  SQLString ProtocolLoggingProxy::escapeString(const SQLString& value)
+  {
+    return protocol->escapeString(value);
+  }
+
+  void ProtocolLoggingProxy::escapeData(const char* in, std::size_t len, SQLString& out)
+  {
+    protocol->escapeData(in, len, out);
+  }
+
+  SQLString ProtocolLoggingProxy::quoteIdentifier(const SQLString& identifier)
+  {
+    return protocol->quoteIdentifier(identifier);
+  }
+
   void ProtocolLoggingProxy::removeHasMoreResults()
 	{
 		/* Add here logging if needed */

@@ -107,6 +107,8 @@ public:
   TEST_CASE(getTables);
   TEST_CASE(bugCpp25);
   TEST_CASE(concpp161);
+  TEST_CASE(concpp171);
+  TEST_CASE(conncpp171_2_identifier);
   }
 
   /**
@@ -397,6 +399,16 @@ public:
    * Escaping of the object names containing a backslash in the DatabaseMetaData methods
    */
   void concpp161();
+
+  /**
+   * Escaping of the object names in the DatabaseMetaData methods has to take connection charset into account
+   */
+  void concpp171();
+
+  /**
+   * Quoting of the identifiers has to take connection charset into account
+   */
+  void conncpp171_2_identifier();
 };
 
 REGISTER_FIXTURE(connectionmetadata);

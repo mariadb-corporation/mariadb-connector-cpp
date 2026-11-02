@@ -620,7 +620,10 @@ namespace capi
   {
     mysql_optionsv(connection, MARIADB_OPT_USER, (void*)credential->getUser().c_str());
     mysql_optionsv(connection, MARIADB_OPT_PASSWORD, (void*)credential->getPassword().c_str());
-    mysql_optionsv(connection, MARIADB_OPT_SCHEMA, (void*)database.c_str());
+    // With createDatabaseIfNotExist the schema may not exist yet, thus it is created and selected after the connect
+    if (!options->createDatabaseIfNotExist) {
+      mysql_optionsv(connection, MARIADB_OPT_SCHEMA, (void*)database.c_str());
+    }
     if (!options->credentialType.empty()) {
       mysql_optionsv(connection, MYSQL_DEFAULT_AUTH, (void*)options->credentialType.c_str());
     }
@@ -915,7 +918,7 @@ namespace capi
 
     if (options->createDatabaseIfNotExist && !database.empty()) {
 
-      SQLString quotedDb(MariaDbConnection::quoteIdentifier(this->database));
+      SQLString quotedDb(quoteIdentifier(this->database));
       sendCreateDatabaseIfNotExist(quotedDb);
 
       Unique::Results res(new Results());
@@ -1037,6 +1040,71 @@ namespace capi
     }
   }
 
+
+  SQLString ConnectProtocol::escapeString(const SQLString& value)
+  {
+    return escapeChars(value, '\'', !noBackslashEscapes());
+  }
+
+
+  void ConnectProtocol::escapeData(const char* in, std::size_t len, SQLString& out)
+  {
+    std::string &realOut= StringImp::get(out);
+    auto offset= realOut.length();
+    realOut.resize(offset + len*2);
+
+    realOut.resize(offset + mysql_real_escape_string(connection,
+      const_cast<char*>(realOut.data() + offset), in, static_cast<unsigned long>(len)));
+  }
+
+
+  SQLString ConnectProtocol::quoteIdentifier(const SQLString& identifier)
+  {
+    // Backslash is not special inside of the quoted identifier
+    return "`" + escapeChars(identifier, '`', false) + "`";
+  }
+
+
+  /* Doubles quote chars and, if requested, backslashes in the single byte characters of the value.
+     Multibyte characters of the connection charset are copied as they are */
+  SQLString ConnectProtocol::escapeChars(const SQLString& value, char quote, bool escapeBackslash)
+  {
+    MY_CHARSET_INFO csInfo;
+    mysql_get_character_set_info(connection, &csInfo);
+    const MARIADB_CHARSET_INFO* cs= mariadb_get_charset_by_nr(csInfo.number);
+
+    const std::string& in= StringImp::get(value);
+    std::string out;
+
+    out.reserve(in.length() + in.length()/8 + 8);
+
+    for (auto it= in.cbegin(); it != in.cend();) {
+      unsigned int charLen= 1;
+
+      if (cs != nullptr && cs->mb_charlen != nullptr) {
+        charLen= cs->mb_charlen(static_cast<unsigned char>(*it));
+      }
+      if (charLen > 1) {
+        // Multibyte character is copied as is. Not going beyond the string end in case of the truncated one
+        auto charEnd= it + std::min<std::ptrdiff_t>(charLen, in.cend() - it);
+        out.append(it, charEnd);
+        it= charEnd;
+        continue;
+      }
+      if (*it == quote) {
+        out.push_back(quote);
+        out.push_back(quote);
+      }
+      else if (*it == '\\' && escapeBackslash) {
+        out.append("\\\\");
+      }
+      else {
+        out.push_back(*it);
+      }
+      ++it;
+    }
+    return SQLString(out.c_str(), out.length());
+  }
 
   uint32_t ConnectProtocol::getServerStatus()
   {

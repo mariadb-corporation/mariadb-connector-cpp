@@ -46,7 +46,7 @@ namespace mariadb
   }
 
   //
-  void ReaderParameter::writeTo(SQLString& str, capi::MYSQL* handle)
+  void ReaderParameter::writeTo(SQLString& str, Protocol* protocol)
   {
     char buffer[8192];
     size_t readMax= sizeof(buffer), readTotal= static_cast<size_t>(length);
@@ -66,7 +66,7 @@ namespace mariadb
       if (readCount > 0)
       {
         readTotal-= static_cast<size_t>(readCount);
-        Utils::escapeData(handle, buffer, static_cast<size_t>(readCount), noBackslashEscapes, str);
+        protocol->escapeData(buffer, static_cast<size_t>(readCount), str);
       }
     } while (readTotal > 0 && readCount > 0);
 

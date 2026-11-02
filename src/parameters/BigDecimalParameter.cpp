@@ -36,7 +36,7 @@ namespace mariadb
   }
 
 
-  void BigDecimalParameter::writeTo(SQLString& str, capi::MYSQL*)
+  void BigDecimalParameter::writeTo(SQLString& str, Protocol*)
   {
     str.append(bigDecimal);
   }

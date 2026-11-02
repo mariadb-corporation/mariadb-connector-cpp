@@ -89,27 +89,28 @@ namespace sql
     std::size_t MariaDbDatabaseMetaData::parseIdentifier(const SQLString& part, std::size_t startPos, Identifier& identifier)
   {
     std::size_t pos= skipWhite(part, startPos);
-    if (part.at(pos) != '`'){
+    if (part.at(pos) != '`') {
       throw ParseException(part, pos);
     }
-    pos++;
+    ++pos;
     SQLString sb;
     int32_t quotes= 0;
 
     for (; pos < part.length(); ++pos)
     {
       char ch= part.at(pos);
-      if (ch == '`'){
-        quotes++;
-      }else
+      if (ch == '`') {
+        ++quotes;
+      }
+      else
       {
-        for (int32_t j= 0; j < quotes / 2; ++j){
+        for (int32_t j= 0; j < quotes / 2; ++j) {
           sb.append('`');
         }
         if (quotes%2 == 1)
         {
-          if (ch == '.'){
-            if (!identifier.schema.empty()){
+          if (ch == '.') {
+            if (!identifier.schema.empty()) {
               throw ParseException(part, pos);
             }
             identifier.schema= sb;
@@ -523,7 +524,7 @@ namespace sql
     if (value.empty()) {
       return "NULL";
     }
-    return "'" + Utils::escapeString(value, connection->getProtocol()->noBackslashEscapes()) + "'";
+    return "'" + connection->getProtocol()->escapeString(value) + "'";
   }
 
 /**
@@ -568,17 +569,17 @@ SQLString MariaDbDatabaseMetaData::patternCond(const SQLString& columnName, cons
   SQLString predicate=
     (tableName.find_first_of('%') == std::string::npos && tableName.find_first_of('_') == std::string::npos) ? "=" : "LIKE";
 
-  return "("+columnName +" "+predicate +" '" + Utils::escapeString(tableName, connection->getProtocol()->noBackslashEscapes())+"')";
+  return "("+columnName +" "+predicate +" '" + connection->getProtocol()->escapeString(tableName)+"')";
 }
 
 
 /* We can't pass NULL, "" should mean "no schema" */
-SQLString schemaPatternCond(const SQLString& columnName, const SQLString& schemaName, bool noBackslashEscapes)
+SQLString schemaPatternCond(const SQLString& columnName, const SQLString& schemaName, Protocol* protocol)
 {
   SQLString predicate=
     (schemaName.find_first_of('%') == std::string::npos && schemaName.find_first_of('_') == std::string::npos) ? "=" : "LIKE";
 
-  return "(" + columnName + " " + predicate + " '" + Utils::escapeString(schemaName, noBackslashEscapes) + "')";
+  return "(" + columnName + " " + predicate + " '" + protocol->escapeString(schemaName) + "')";
 }
 
 
@@ -617,7 +618,7 @@ ResultSet* MariaDbDatabaseMetaData::getPrimaryKeys(const SQLString& /*catalog*/,
     " FROM INFORMATION_SCHEMA.COLUMNS A, INFORMATION_SCHEMA.STATISTICS B"
     " WHERE A.COLUMN_KEY in ('PRI','pri') AND B.INDEX_NAME='PRIMARY' "
     " AND "
-    + schemaPatternCond("A.TABLE_SCHEMA", schema, connection->getProtocol()->noBackslashEscapes()) //We don't need all schemas on empty schema, that catCond will do
+    + schemaPatternCond("A.TABLE_SCHEMA", schema, connection->getProtocol().get()) //We don't need all schemas on empty schema, that catCond will do
     + " AND B.TABLE_SCHEMA=A.TABLE_SCHEMA"
       " AND "
     + patternCond("A.TABLE_NAME", table)
@@ -676,7 +677,7 @@ ResultSet* MariaDbDatabaseMetaData::getTables(const SQLString& /*catalog*/, cons
       " NULL REF_GENERATION"
       " FROM INFORMATION_SCHEMA.TABLES "
       " WHERE "
-      + schemaPatternCond("TABLE_SCHEMA", schemaPattern, connection->getProtocol()->noBackslashEscapes())
+      + schemaPatternCond("TABLE_SCHEMA", schemaPattern, connection->getProtocol().get())
       +" AND "
       +patternCond("TABLE_NAME", tableNamePattern));
 
@@ -1023,9 +1024,9 @@ ResultSet* MariaDbDatabaseMetaData::getTables(const SQLString& /*catalog*/, cons
     std::unique_ptr<Statement> stmt(connection->createStatement());
     std::unique_ptr<ResultSet> rs(stmt->executeQuery(
           "SHOW CREATE TABLE "
-          +MariaDbConnection::quoteIdentifier(catalog)
+          +connection->getProtocol()->quoteIdentifier(catalog)
           +"."
-          +MariaDbConnection::quoteIdentifier(table)));
+          +connection->getProtocol()->quoteIdentifier(table)));
     if (rs->next()){
       SQLString tableDef(rs->getString(2));
       return MariaDbDatabaseMetaData::getImportedKeys(tableDef, table, catalog, connection);
