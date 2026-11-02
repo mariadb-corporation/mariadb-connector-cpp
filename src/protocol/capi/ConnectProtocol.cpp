@@ -698,21 +698,23 @@ namespace capi
         }
       }
 
-      if (mustLoadAdditionalInfo){
+      if (mustLoadAdditionalInfo) {
         std::map<SQLString,SQLString> serverData;
-        if (options->usePipelineAuth && !options->createDatabaseIfNotExist){
+        if (options->usePipelineAuth && !options->createDatabaseIfNotExist) {
           try {
             sendPipelineAdditionalData();
             readPipelineAdditionalData(serverData);
-          }catch (SQLException& sqle){
-            if (sqle.getSQLState().startsWith("08")){
+          }
+          catch (SQLException& sqle) {
+            if (sqle.getSQLState().startsWith("08")) {
               throw sqle;
             }
             // in case pipeline is not supported
             // (proxy flush socket after reading first packet)
             additionalData(serverData);
           }
-        }else {
+        }
+        else {
           additionalData(serverData);
         }
 
@@ -721,7 +723,8 @@ namespace capi
         autoIncrementIncrement= std::stoi(StringImp::get(serverData["auto_increment_increment"]));
         loadCalendar(serverData["time_zone"],serverData["system_time_zone"]);
 
-      }else {
+      }
+      else {
         size_t maxAllowedPacket= static_cast<size_t>(globalInfo->getMaxAllowedPacket());
         mysql_optionsv(connection, MYSQL_OPT_MAX_ALLOWED_PACKET, &maxAllowedPacket);
         autoIncrementIncrement= globalInfo->getAutoIncrementIncrement();
@@ -730,13 +733,19 @@ namespace capi
 
       activeStreamingResult= nullptr;
       hostFailed= false;
-    }catch (SQLException& sqlException){
+    }
+    catch (SQLException& sqlException) {
       destroySocket();
       throw sqlException;
-    }catch (std::runtime_error& ioException){
+    }
+    catch (std::runtime_error& ioException) {
       destroySocket();
       exceptionFactory->create(
           SQLString("Socket error during post connection queries: ") + ioException.what(), "08000", &ioException).Throw();
+    }
+    catch (std::logic_error&) {
+      destroySocket();
+      exceptionFactory->create("Received nvalid values for max_allowed_packet or auto_increment_increment", "08000").Throw();
     }
   }
 
@@ -909,7 +918,8 @@ namespace capi
     try {
       sendRequestSessionVariables();
       readRequestSessionVariables(serverData);
-    }catch (SQLException& ){
+    }
+    catch (SQLException& ) {
       requestSessionDataWithShow(serverData);
     }
 
