@@ -64,17 +64,6 @@ jobs:
           maxscale-tag: ${{ matrix.maxscale-tag || ''}}
           maxscale-license-key: ${{ secrets.MAXSCALE_LICENSE_KEY }}
 
-      - name: Override libmariadb to latest of branch
-        if: ${{ matrix.libmariadb-branch != '' && matrix.libmariadb-branch != null }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          echo "Pulling latest libmariadb from branch '${{ matrix.libmariadb-branch }}'"
-          git submodule update --init libmariadb
-          git -C libmariadb fetch origin "${{ matrix.libmariadb-branch }}"
-          git -C libmariadb checkout "origin/${{ matrix.libmariadb-branch }}"
-          git -C libmariadb log -1 --oneline
-
       - name: make ubuntu
         if: ${{ startsWith(matrix.os, 'ubuntu') }}
         run: |
