@@ -83,13 +83,26 @@ template <class T> struct CArray
 #define BYTES_FROM_CSTR(CSTR) CSTR, std::strlen(CSTR)
 
 //-------------------- <CArrView - Begin> --------------------
+
+/* Simple C array wrapper template. Its strange development was to be initially only the wrapper
+   for static arrays("wrapping" in this case mean not owning the array, but just taking pointer of elsewhere
+   owned array). Thus unlike CArray positive length means that array is not owned. That didn't really work
+   for the initial purpose and "owning" was added as it had to wrap not only static data but also dynamic. */
 template <class T> class CArrView
 {
-  void make_copy(const T _arr[], std::size_t len)
+  inline void make_copy(const T _arr[], std::size_t len)
   {
     T* tmp= new T[len];
     arr= tmp;
     std::memcpy(tmp, _arr, len);
+  }
+
+  inline void deallocate()
+  {
+    if (length < 0)
+    {
+      delete[] arr;
+    }
   }
 
 public:
@@ -101,17 +114,19 @@ public:
     return arr;
   }
 
-  operator bool()
+  operator bool() const
   {
     return arr != nullptr;
   }
 
-
+  /** This is "wrapping" constructor. It uses existing array w/out taking ownership.
+      Won't delete it obviously */
   CArrView(const T _arr[], std::size_t len)
     : length(static_cast<int64_t>(len))
     , arr(_arr)
   {}
 
+  /* This constructor makes copy of the given array and owns it */
   // Switched parameter places just for compiler to have less doubts what constructor to use
   CArrView(int64_t len, const T _arr[] )
     : length(len < 0 ? len : -len)
@@ -119,18 +134,16 @@ public:
     make_copy(_arr, static_cast<std::size_t>(-length));
   }
 
+  /* Creates owned array of the given size */
   CArrView(int64_t len)
     : length(len < 0 ? len : -len)
-    , arr(new T[-length])
+    , arr(length ? new T[-length] : nullptr)
   {
   }
 
   ~CArrView()
   {
-    if (length < 0 && arr)
-    {
-      delete[] arr;
-    }
+    deallocate();
   }
 
 
@@ -144,24 +157,24 @@ public:
     *this= rhs;
   }
 
+  /* Makes copy if rhs does not own the array */
   CArrView& operator =(const CArrView& rhs)
   {
+    deallocate();
     length= rhs.length;
-    if (length >= 0)
-    {
+    if (length >= 0) {
       arr= rhs.arr;
     }
-    else
-    {
+    else {
       make_copy(rhs.arr, static_cast<std::size_t>(-length));
     }
     return *this;
   }
 
   CArrView(CArrView&& rhs)
-    : length(rhs.length)
-    , arr(rhs.arr)
   {
+    length= rhs.length;
+    arr= rhs.arr;
     rhs.length= 0;
     rhs.arr= nullptr;
   }
@@ -176,16 +189,13 @@ public:
   {
   }
 
-  /* Technically we need it for char arrays only */
-  CArrView(const std::string& _str)
-    : arr(_str.data())
-    , length(_str.size())
-  {
-  }
-
-
+  /* Make the opbject "wrap" the given array */
   CArrView<T>& wrap(const T* _arr, std::size_t size)
   {
+    if (size > INT64_MAX) {
+      throw std::runtime_error("Array is too big");
+    }
+    deallocate();
     arr= _arr;
     length= static_cast<int64_t>(size);
     return *this;
@@ -194,6 +204,7 @@ public:
 
   CArrView<T>& takeover(const T* _arr, int64_t size)
   {
+    deallocate();
     arr= _arr;
     length= size > 0 ? -size : size;
     return *this;
@@ -201,16 +212,21 @@ public:
 
   CArrView<T>& wrap(const std::vector<T>& _vector)
   {
+    deallocate();
     arr= _vector.data();
     length= static_cast<int64_t>(_vector.size());
     return *this;
   }
 
   // Makes sense only for view, i.e. wrapped array - it's basically the same as wrap(arr, length + units). 
+  // Not sure if it can have any use.
   CArrView<T>& append(int64_t units=1)
   {
     //assert(length > 0);
-    length+= units;
+    if (length > 0) {
+      length+= units;
+    }
+    return *this;
   }
 };
 //--------------------- <CArrView - End> ---------------------

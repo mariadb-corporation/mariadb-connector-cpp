@@ -169,7 +169,8 @@ namespace mariadb
       std::vector<mariadb::bytes_view> row;
       if (rowData != 0) {
         idAsStr= std::to_string(rowData);
-        row.emplace_back(idAsStr);
+        // Making copy
+        row.emplace_back(idAsStr.length(), idAsStr.c_str());
         rows.push_back(row);
       }
     }
