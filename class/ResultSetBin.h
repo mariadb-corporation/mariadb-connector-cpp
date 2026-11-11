@@ -41,12 +41,12 @@ extern "C"
   // C/C's callback running callback for the row, and then indivivual param column callbacks
   my_bool withRowCheckCallback(void* data, MYSQL_BIND* bind, unsigned int row_nr);
   // Result callback
-  void defaultResultCallback(void* data, uint32_t column, unsigned char **row);
+  int defaultResultCallback(void* data, uint32_t column, unsigned char **row, const unsigned char* end);
 }
 
 class ResultSetBin : public ResultSet
 {
-  friend void defaultResultCallback(void* data, uint32_t column, unsigned char **row);
+  friend int defaultResultCallback(void* data, uint32_t column, unsigned char **row, const unsigned char* end);
 
   bool callableResult= false;
   MYSQL_STMT* capiStmtHandle;

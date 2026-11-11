@@ -874,7 +874,7 @@ namespace mariadb
         return true;
       }
       nullResultCodec= callback;
-      return mysql_stmt_attr_set(capiStmtHandle, STMT_ATTR_CB_RESULT, (const void*)defaultResultCallback);
+      return mysql_stmt_attr_set(capiStmtHandle, STMT_ATTR_CB_RESULT_EX, (const void*)defaultResultCallback);
     }
     if (column >= static_cast<uint32_t>(columnInformationLength)) {
       throw SQLException("No such column: " + std::to_string(column + 1), "22023");
@@ -883,13 +883,13 @@ namespace mariadb
     resultCodec[column]= callback;
     if (resultCodec.size() == 1 && nullResultCodec == nullptr) {
       mysql_stmt_attr_set(capiStmtHandle, STMT_ATTR_CB_USER_DATA, (void*)this);
-      return mysql_stmt_attr_set(capiStmtHandle, STMT_ATTR_CB_RESULT, (const void*)defaultResultCallback);
+      return mysql_stmt_attr_set(capiStmtHandle, STMT_ATTR_CB_RESULT_EX, (const void*)defaultResultCallback);
     }
     return false;
   }
 
 
-  void defaultResultCallback(void* data, uint32_t column, unsigned char **row)
+  int defaultResultCallback(void* data, uint32_t column, unsigned char **row, const unsigned char* end)
   {
     // We can't let the callback to throw - we have to intercept, as otherwise we are guaranteed to have
     // the protocol broken
@@ -901,19 +901,22 @@ namespace mariadb
         (*rs->nullResultCodec)(rs->callbackData, column, nullptr, NULL_LENGTH);
       }
 
-      const auto& it= rs->resultCodec.find(column);
-
-      if (it != rs->resultCodec.end()) {
-        auto length= mysql_net_field_length(row);
-        (*it->second)(rs->callbackData, column, *row, length);
-        *row+= length;
+      auto length= mysql_net_field_length(row);
+      if (*row + length != end) {
+        return 1;
       }
+      const auto& it= rs->resultCodec.find(column);
+      if (it != rs->resultCodec.end()) {
+        (*it->second)(rs->callbackData, column, *row, length);
+      }
+      *row+= length;
       //else if ()
     }
     catch (...)
     {
       // Just eating exception
     }
+    return 0;
   }
 
 
