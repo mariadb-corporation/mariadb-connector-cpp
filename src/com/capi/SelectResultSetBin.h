@@ -47,6 +47,7 @@ namespace mariadb
 {
 class TimeZone;
 class ServerPrepareResult;
+class StoredResults;
 struct memBuf;
 
 namespace capi
@@ -63,6 +64,7 @@ class SelectResultSetBin final : public SelectResultSet
   Shared::Options options;
   Protocol* protocol; // should got before datatSize
   MYSQL_STMT* capiStmtHandle;
+  std::shared_ptr<StoredResults> storedResults;
   std::vector<std::vector<sql::bytes>> data;
   mutable int32_t lastRowPointer= -1;
   int32_t resultSetScrollType;
@@ -372,6 +374,8 @@ public:
   bool isBinaryEncoded();
   void realClose(bool noLock= false);
   void cacheCompleteLocally();
+private:
+  void forgetStoredResults();
   };
 
 }
