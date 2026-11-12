@@ -187,7 +187,7 @@ namespace capi
     */
   SQLString BinRowProtocolCapi::getInternalString(ColumnDefinition* columnInfo)
   {
-    return std::move(convertToString(columnInfo));
+    return convertToString(columnInfo);
   }
 
   /**
