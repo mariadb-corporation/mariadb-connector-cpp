@@ -145,8 +145,6 @@ public:
   void setForceTableAlias() override;
 
 private:
-  void rangeCheck(const SQLString& className,int64_t minValue,int64_t maxValue,int64_t value,
-    const ColumnDefinition* columnInfo);
   void setRowPointer(int32_t pointer) override;
   void checkOut();
 

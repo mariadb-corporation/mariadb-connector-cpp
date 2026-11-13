@@ -81,7 +81,7 @@ namespace mariadb
       length= static_cast<uint32_t>(fieldBuf.size());
     }
     else {
-      length= bind[index].length_value;
+      length= bind[index].length_value < bind[index].buffer_length ? bind[index].length_value : bind[index].buffer_length;
       fieldBuf.wrap(static_cast<char*>(bind[index].buffer), length);
       this->lastValueNull= bind[index].is_null_value ? BIT_LAST_FIELD_NULL : BIT_LAST_FIELD_NOT_NULL;
     }
@@ -209,12 +209,12 @@ namespace mariadb
       value= parseBit();
       break;
     case MYSQL_TYPE_TINY:
-      value= getInternalTinyInt(columnInfo);
-      break;
+      // No need to have range check - type is int8_t, so it will be in range of int32_t
+      return getInternalTinyInt(columnInfo);
     case MYSQL_TYPE_SHORT:
     case MYSQL_TYPE_YEAR:
-      value= getInternalSmallInt(columnInfo);
-      break;
+      // Same here as for tiny
+      return getInternalSmallInt(columnInfo);
     case MYSQL_TYPE_LONG:
     case MYSQL_TYPE_INT24:
       if (columnInfo->isSigned()) {
@@ -282,25 +282,19 @@ namespace mariadb
       case MYSQL_TYPE_BIT:
         return parseBit();
       case MYSQL_TYPE_TINY:
-        value= getInternalTinyInt(columnInfo);
-        break;
+        // No need to have range check - type is int8_t, so it will be in range of int64_t
+        return getInternalTinyInt(columnInfo);
       case MYSQL_TYPE_SHORT:
       case MYSQL_TYPE_YEAR:
-      {
-        value= getInternalSmallInt(columnInfo);
-
-        break;
-      }
+        // No need to have range check - type is int16_t, so it will be in range of int64_t
+        return getInternalSmallInt(columnInfo);
       case MYSQL_TYPE_LONG:
       case MYSQL_TYPE_INT24:
-      {
-        value= getInternalMediumInt(columnInfo);
-
-        break;
-      }
+        // No need to have range check - type is int32_t(or even 3byte int), so it will be in range of int64_t
+        return getInternalMediumInt(columnInfo);
       case MYSQL_TYPE_LONGLONG:
       {
-        value= *reinterpret_cast<const uint64_t*>(fieldBuf.arr);
+        value= *reinterpret_cast<const int64_t*>(fieldBuf.arr);
 
         if (columnInfo->isSigned()) {
           return value;
@@ -389,8 +383,9 @@ namespace mariadb
     switch (columnInfo->getColumnType()) {
 
     case MYSQL_TYPE_BIT:
-      return static_cast<int64_t>(parseBit());
+      return static_cast<uint64_t>(parseBit());
     case MYSQL_TYPE_TINY:
+      // The value can be signed - still need to check range
       value= getInternalTinyInt(columnInfo);
       break;
     case MYSQL_TYPE_SHORT:
@@ -471,7 +466,7 @@ namespace mariadb
     }
     default:
       throw SQLException(
-        "getLong not available for data field type "
+        "getULong not available for data field type "
         + std::to_string(columnInfo->getColumnType()));
     }
 
@@ -481,7 +476,7 @@ namespace mariadb
         + columnInfo->getName()
         + "' : value "
         + std::to_string(value)
-        + " is not in int64_t range",
+        + " is not in uint64_t range",
         "22003",
         1264);
     }
@@ -1019,7 +1014,7 @@ namespace mariadb
         "getByte not available for data field type "
         + std::to_string(columnInfo->getColumnType()));
     }
-    rangeCheck("byte", INT8_MIN, INT8_MAX, value, columnInfo);
+    rangeCheck("int8_t", INT8_MIN, INT8_MAX, value, columnInfo);
     return static_cast<int8_t>(value);
   }
 
@@ -1042,8 +1037,8 @@ namespace mariadb
       value= parseBit();
       break;
     case MYSQL_TYPE_TINY:
-      value= getInternalTinyInt(columnInfo);
-      break;
+      // No need to have range check - type is int8_t, so it will be in range of int16_t
+      return getInternalTinyInt(columnInfo);
     case MYSQL_TYPE_SHORT:
     case MYSQL_TYPE_YEAR:
       return *reinterpret_cast<const int16_t*>(fieldBuf.arr);

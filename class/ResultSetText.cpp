@@ -716,22 +716,6 @@ namespace mariadb
   }
 
 
-  void ResultSetText::rangeCheck(const SQLString& className, int64_t minValue, int64_t maxValue, int64_t value, const ColumnDefinition* columnInfo) {
-    if (value < minValue || value > maxValue) {
-      throw SQLException(
-        "Out of range value for column '"
-        +columnInfo->getName()
-        +"' : value "
-        + std::to_string(value)
-        +" is not in "
-        + className
-        +" range",
-        "22003",
-        1264);
-    }
-  }
-
-
   int32_t ResultSetText::getRowPointer() {
     return rowPointer;
   }
