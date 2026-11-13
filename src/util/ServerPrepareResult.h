@@ -41,6 +41,7 @@ namespace capi
 class ColumnDefinition;
 class ColumnType;
 class ParameterHolder;
+class ParamSet;
 
 class ServerPrepareResult  : public PrepareResult {
 
@@ -52,13 +53,16 @@ class ServerPrepareResult  : public PrepareResult {
   std::vector<capi::MYSQL_BIND> paramBind;
   // Bind array and buffers for fetching rows. Kept to be reused if the statement is executed again
   std::shared_ptr<capi::ResultBind> resultBind;
+  // Id and version of the bind array of the parameters set, that is currently bound to the stmt handle
+  uint64_t boundSetId= 0;
+  uint64_t boundVersion= 0;
   Protocol* unProxiedProtocol= nullptr;
   std::atomic<int32_t> shareCounter{1};
   std::atomic<bool> isBeingDeallocate{false};
   std::mutex lock;
 
 public:
-  typedef std::vector<Unique::ParameterHolder> ParamsetType;
+  typedef ParamSet ParamsetType;
   typedef std::vector<ParamsetType> ParamsetArrType;
   ~ServerPrepareResult();
 
