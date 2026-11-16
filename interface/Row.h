@@ -124,7 +124,9 @@ public:
 
   virtual bool getInternalBoolean(const ColumnDefinition* columnInfo)=0;
   virtual int8_t getInternalByte(const ColumnDefinition* columnInfo)=0;
+  virtual uint8_t getInternalUByte(const ColumnDefinition* columnInfo);
   virtual int16_t getInternalShort(const ColumnDefinition* columnInfo)=0;
+  virtual uint16_t getInternalUShort(const ColumnDefinition* columnInfo);
   virtual SQLString getInternalTimeString(const ColumnDefinition* columnInfo)=0;
 
   virtual bool isBinaryEncoded()=0;

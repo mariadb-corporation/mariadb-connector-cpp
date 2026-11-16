@@ -523,4 +523,39 @@ namespace mariadb
     return (lastValueNull & BIT_LAST_FIELD_NULL)!=0 || (lastValueNull & BIT_LAST_ZERO_DATE)!=0;
   }
 
+
+  /**
+  * Get unsigned byte from any row format.
+  *
+  * @param columnInfo column information
+  * @return uint8_t value
+  * @throws SQLException if column type doesn't permit conversion
+  */
+  uint8_t Row::getInternalUByte(const ColumnDefinition* columnInfo)
+  {
+    if (lastValueWasNull()) {
+      return 0;
+    }
+    int64_t value= getInternalLong(columnInfo);
+    rangeCheck("uint8_t", 0, UINT8_MAX, value, columnInfo);
+    return static_cast<uint8_t>(value);
+  }
+
+  /**
+  * Get unsigned short from any row format.
+  *
+  * @param columnInfo column information
+  * @return uint16_t value
+  * @throws SQLException if column type doesn't permit conversion
+  */
+  uint16_t Row::getInternalUShort(const ColumnDefinition* columnInfo)
+  {
+    if (lastValueWasNull()) {
+      return 0;
+    }
+    int64_t value= getInternalLong(columnInfo);
+    rangeCheck("uint16_t", 0, UINT16_MAX, value, columnInfo);
+    return static_cast<uint16_t>(value);
+  }
+
 } // namespace mariadb

@@ -417,13 +417,23 @@ namespace mariadb
     {
     case MYSQL_TYPE_BIT:
     case MYSQL_TYPE_TINY:
-      *static_cast<uint8_t*>(bind->buffer)= getByte(position);
+      if (bind->is_unsigned) {
+        *static_cast<uint8_t*>(bind->buffer)= getUByte(position);
+      }
+      else {
+        *static_cast<int8_t*>(bind->buffer)= getByte(position);
+      }
       *bind->length= 1;
       intAppType= true;
       break;
     case MYSQL_TYPE_YEAR:
     case MYSQL_TYPE_SHORT:
-      *static_cast<int16_t*>(bind->buffer)= getShort(position);
+      if (bind->is_unsigned) {
+        *static_cast<uint16_t*>(bind->buffer)= getUShort(position);
+      }
+      else {
+        *static_cast<int16_t*>(bind->buffer)= getShort(position);
+      }
       *bind->length= 2;
       intAppType= true;
       break;
@@ -599,5 +609,18 @@ namespace mariadb
       }
     }
     return truncations;
+  }
+
+
+  /** {inheritDoc}. */
+  uint8_t ResultSet::getUByte(int32_t index) const {
+    checkObjectRange(index);
+    return row->getInternalUByte(&columnsInformation[static_cast<std::size_t>(index) - 1]);
+  }
+
+  /** {inheritDoc}. */
+  uint16_t ResultSet::getUShort(int32_t index) const {
+    checkObjectRange(index);
+    return row->getInternalUShort(&columnsInformation[static_cast<std::size_t>(index) - 1]);
   }
 } // namespace mariadb

@@ -190,7 +190,9 @@ protected:
   virtual long double getDouble(int32_t columnIndex) const=0;
   virtual bool getBoolean(int32_t index) const=0;
   virtual int8_t getByte(int32_t index) const=0;
+  uint8_t getUByte(int32_t index) const;
   virtual int16_t getShort(int32_t index) const=0;
+  uint16_t getUShort(int32_t index) const;
 
   void resetRow() const;
   void checkObjectRange(int32_t position) const;

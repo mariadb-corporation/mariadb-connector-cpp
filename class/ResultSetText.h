@@ -134,6 +134,7 @@ public:
   bool    getBoolean(int32_t index) const override;
   int8_t  getByte(int32_t index) const override;
   int16_t getShort(int32_t index) const override;
+
   long double getDouble(int32_t columnIndex) const override;
 
   ResultSetMetaData* getMetaData() const override;

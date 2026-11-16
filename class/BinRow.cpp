@@ -206,11 +206,11 @@ namespace mariadb
 
     switch (columnInfo->getColumnType()) {
     case MYSQL_TYPE_BIT:
-      value= parseBit();
-      break;
-    case MYSQL_TYPE_TINY:
       // No need to have range check - type is int8_t, so it will be in range of int32_t
-      return getInternalTinyInt(columnInfo);
+      return value= parseBit();
+    case MYSQL_TYPE_TINY:
+      value= getInternalTinyInt(columnInfo);
+      break;
     case MYSQL_TYPE_SHORT:
     case MYSQL_TYPE_YEAR:
       // Same here as for tiny
@@ -417,7 +417,7 @@ namespace mariadb
           + columnInfo->getName()
           + "' : value "
           + std::to_string(floatValue)
-          + " is not in int64_t range",
+          + " is not in uint64_t range",
           "22003",
           1264);
       }
@@ -432,7 +432,7 @@ namespace mariadb
           + columnInfo->getName()
           + "' : value "
           + std::to_string(doubleValue)
-          + " is not in int64_t range",
+          + " is not in uint64_t range",
           "22003",
           1264);
       }
@@ -459,7 +459,7 @@ namespace mariadb
           + columnInfo->getName()
           + "' : value "
           + str
-          + " is not in int64_t range",
+          + " is not in uint64_t range",
           "22003",
           1264);
       }
@@ -1017,6 +1017,7 @@ namespace mariadb
     rangeCheck("int8_t", INT8_MIN, INT8_MAX, value, columnInfo);
     return static_cast<int8_t>(value);
   }
+
 
   /**
     * Get short from raw binary format.

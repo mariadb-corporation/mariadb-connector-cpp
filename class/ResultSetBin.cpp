@@ -726,11 +726,10 @@ namespace mariadb
   }
 
   /** {inheritDoc}. */
-  short ResultSetBin::getShort(int32_t index) const {
+  int16_t ResultSetBin::getShort(int32_t index) const {
     checkObjectRange(index);
     return row->getInternalShort(&columnsInformation[static_cast<std::size_t>(index) - 1]);
   }
-
  
   std::size_t ResultSetBin::rowsCount() const
   {
@@ -889,7 +888,7 @@ namespace mariadb
   }
 
 
-  int defaultResultCallback(void* data, uint32_t column, unsigned char **row, const unsigned char* end)
+  int defaultResultCallback(void* data, uint32_t column, unsigned char** row, const unsigned char* end)
   {
     // We can't let the callback to throw - we have to intercept, as otherwise we are guaranteed to have
     // the protocol broken
@@ -906,6 +905,7 @@ namespace mariadb
         return 1;
       }
       const auto& it= rs->resultCodec.find(column);
+
       if (it != rs->resultCodec.end()) {
         (*it->second)(rs->callbackData, column, *row, length);
       }
