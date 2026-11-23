@@ -1,5 +1,9 @@
 SET(CPP_SOURCE_WIX_DIR ${CMAKE_SOURCE_DIR}/wininstall)
 
+# GET_CONNECTOR_PACKAGE_NAME - macro form cmake/COnnectorName.cmake included via cmake/packaging.cmake
+# Thus it has to be included befor this config. Somehow ${CPACK_PACKAGE_FILE_NAME} at this point contain
+# not that I expect, thus running the macro again.
+GET_CONNECTOR_PACKAGE_NAME(MSI_PACKAGE_FILE_NAME ${CPACK_PACKAGE_NAME})
 # Get revision number
 IF(WITH_REVNO)
   EXECUTE_PROCESS(COMMAND git log HEAD^^..HEAD
@@ -54,9 +58,9 @@ ENDIF()
 CONFIGURE_FILE(${CMAKE_SOURCE_DIR}/wininstall/mariadb_conncpp.xml.in
                ${CMAKE_BINARY_DIR}/wininstall/mariadb_conncpp.xml)
 IF(${revno})
-  SET(MSI_PACKAGE "mariadb-connector-cpp-${PRODUCT_VERSION}-r${revno}-${PLATFORM}.msi")
+  SET(MSI_PACKAGE "${MSI_PACKAGE_FILE_NAME}-r${revno}.msi")
 ELSE()
-  SET(MSI_PACKAGE "mariadb-connector-cpp-${PRODUCT_VERSION}-${PLATFORM}.msi")
+  SET(MSI_PACKAGE "${MSI_PACKAGE_FILE_NAME}.msi")
 ENDIF()
 
 SET(ENV{MARIADB_CPP_MSI_PACKAGE} "${MSI_PACKAGE}")
