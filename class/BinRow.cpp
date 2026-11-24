@@ -206,11 +206,11 @@ namespace mariadb
 
     switch (columnInfo->getColumnType()) {
     case MYSQL_TYPE_BIT:
-      // No need to have range check - type is int8_t, so it will be in range of int32_t
-      return value= parseBit();
-    case MYSQL_TYPE_TINY:
-      value= getInternalTinyInt(columnInfo);
+      value= parseBit();
       break;
+    case MYSQL_TYPE_TINY:
+      // No need to have range check - type is int8_t, so it will be in range of int32_t
+      return getInternalTinyInt(columnInfo);
     case MYSQL_TYPE_SHORT:
     case MYSQL_TYPE_YEAR:
       // Same here as for tiny
