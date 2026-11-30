@@ -64,7 +64,14 @@ namespace mariadb
     if (fetchSize == 0 || callableResult) {
       data.reserve(callable ? 1 : 10);
       if (mysql_stmt_store_result(capiStmtHandle)) {
-        throw 1;
+        // On the error libmariadb leaves the statement in the state, in which it is considered as having a pending result,
+        // and, as result, refuses to close or reset any other statement of the connection(CR_COMMANDS_OUT_OF_SYNC).
+        // Resetting the statement brings it back to the prepared state, and it can be executed again. But that clears the
+        // error, so the exception with the real error has to be created before the reset
+        SQLException storeError(mysql_stmt_error(capiStmtHandle), mysql_stmt_sqlstate(capiStmtHandle),
+          static_cast<int32_t>(mysql_stmt_errno(capiStmtHandle)));
+        mysql_stmt_reset(capiStmtHandle);
+        throw storeError;
       }
       dataSize= static_cast<std::size_t>(mysql_stmt_num_rows(capiStmtHandle));
       resetVariables();

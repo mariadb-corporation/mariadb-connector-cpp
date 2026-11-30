@@ -1271,6 +1271,7 @@ namespace mariadb
         else if (mysql_stmt_errno(statementId) == 2013/*CR_SERVER_LOST*/) {
           mysql_stmt_close(statementId);
         }
+        return true;
       }
       if (needLock) {
         lock.unlock();

@@ -525,6 +525,10 @@ namespace mariadb
           // if it's an error - not the last for sure
           return false;
         }
+        catch (SQLException& /*e*/) {
+          // Same - failure to store the result comes as an exception
+          return false;
+        }
         return !protocol->hasMoreResults(this);
       }
     }
