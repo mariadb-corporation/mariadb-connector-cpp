@@ -75,7 +75,10 @@ namespace capi
     if (fetchSize == 0 || callableResult) {
       data.reserve(10);
       if (mysql_stmt_store_result(capiStmtHandle)) {
-        throwStmtError(capiStmtHandle);
+        SQLException exception(mysql_stmt_error(capiStmtHandle), mysql_stmt_sqlstate(capiStmtHandle),
+          mysql_stmt_errno(capiStmtHandle));
+        mysql_stmt_reset(capiStmtHandle);
+        throw exception;
       }
       // This has to be run after the call to mysql_stmt_store_result, otherwise we don't get max length
       // info we requested from C/C.

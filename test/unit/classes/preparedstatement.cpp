@@ -2426,5 +2426,60 @@ void preparedstatement::concpp172_executeAfterFailedBatch()
   ASSERT_EQUALS(2, res->getInt(1));
   ASSERT(!res->next());
 }
+
+
+/* Helper for odbc530_storeResultError - number of the server side prepared statements open on the server */
+static int32_t preparedStmtCount(sql::Statement* st)
+{
+  std::unique_ptr<sql::ResultSet> rs(st->executeQuery("SHOW GLOBAL STATUS LIKE 'Prepared_stmt_count'"));
+  if (!rs->next()) {
+    return -1;
+  }
+  return rs->getInt(2);
+}
+
+/* CONCPP-201 (found in Connector/ODBC, the same is applicable here). Error on storing of the result in the binary
+   protocol (here the subquery returns more than 1 row) must not make the following use of the connection fail - neither
+   the re-execution of the failed statement, nor preparing and executing other statements, nor closing of the failed
+   statement. sspsCon uses server side prepared statements, and there is no PS cache in this version. */
+void preparedstatement::concpp201_storeResultError()
+{
+  const sql::SQLString failingQuery("SELECT(SELECT 1 UNION SELECT 2)");
+  // Releasing statement left by the previous test, to have the stable server side statements count
+  ssps.reset();
+  // con is a separate connection, thus it does not have anything prepared
+  stmt.reset(con->createStatement());
+  const int32_t psCountBefore= preparedStmtCount(stmt.get());
+  ASSERT(psCountBefore >= 0);
+
+  // The failing statement is prepared and stays open
+  ssps.reset(sspsCon->prepareStatement(failingQuery));
+  for (int i= 0; i < 3; ++i) {
+    try {
+      ssps->executeQuery();
+      FAIL("Exception was expected, since subquery returns more than 1 row");
+    }
+    catch (sql::SQLException& e) {
+      ASSERT_EQUALS(1242/*ER_SUBQUERY_NO_1_ROW*/, e.getErrorCode());
+    }
+
+    pstmt.reset(sspsCon->prepareStatement("SELECT 1"/*failingQuery*/));
+    pstmt->executeQuery();
+    // this failed at the attempt to close the statement.
+    pstmt.reset();
+  }
+
+  // The kept statement has to be closed, and the connection has to be usable
+  ssps.reset();
+  pstmt.reset(sspsCon->prepareStatement("SELECT 2"));
+  res.reset(pstmt->executeQuery());
+  ASSERT(res->next());
+  ASSERT_EQUALS(2, res->getInt(1));
+  res.reset();
+  pstmt.reset();
+
+  // All the server side statements have to be deallocated
+  ASSERT_EQUALS(psCountBefore, preparedStmtCount(stmt.get()));
+}
 } /* namespace classes */
 } /* namespace testsuite */

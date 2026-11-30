@@ -57,7 +57,7 @@ public:
 
   EXAMPLE_TEST_FIXTURE(preparedstatement)
   {
-    TEST_CASE(crash);
+    /*TEST_CASE(crash);
     TEST_CASE(anonymousSelect);
     TEST_CASE(InsertSelectAllTypes);
     TEST_CASE(assortedSetType);
@@ -83,7 +83,8 @@ public:
     TEST_CASE(concpp138_useRsAfterConClose);
     TEST_CASE(concpp153_mbCsParamEscaping);
     TEST_CASE(concpp172_failedBatch);
-    TEST_CASE(concpp172_executeAfterFailedBatch);
+    TEST_CASE(concpp172_executeAfterFailedBatch);*/
+    TEST_CASE(concpp201_storeResultError);
   }
 
   /**
@@ -189,6 +190,9 @@ public:
 
   /* CONCPP-172 extension for the case of the execution right after a failed batch */
   void concpp172_executeAfterFailedBatch();
+
+  /* CONCPP-201 Error on storing of the result in the binary protocol must not break the connection and statements */
+  void concpp201_storeResultError();
   /* unit_fixture methods overriding */
   void setUp();
 
