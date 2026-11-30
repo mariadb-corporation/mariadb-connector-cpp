@@ -27,6 +27,7 @@
 #include "Consts.h"
 
 #include "PrepareResult.h"
+#include "protocol/capi/ResultBind.h"
 
 namespace sql
 {
@@ -49,6 +50,8 @@ class ServerPrepareResult  : public PrepareResult {
   capi::MYSQL_STMT* statementId;
   capi::MYSQL_RES* metadata;
   std::vector<capi::MYSQL_BIND> paramBind;
+  // Bind array and buffers for fetching rows. Kept to be reused if the statement is executed again
+  std::shared_ptr<capi::ResultBind> resultBind;
   Protocol* unProxiedProtocol= nullptr;
   std::atomic<int32_t> shareCounter{1};
   std::atomic<bool> isBeingDeallocate{false};
@@ -72,6 +75,7 @@ public:
     Protocol* unProxiedProtocol);
 
   void reReadColumnInfo();
+  std::shared_ptr<capi::ResultBind> getResultBind();
 
   void resetParameterTypeHeader();
   void failover(capi::MYSQL_STMT* statementId, Shared::Protocol& unProxiedProtocol);

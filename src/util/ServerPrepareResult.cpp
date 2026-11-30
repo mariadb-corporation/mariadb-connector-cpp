@@ -142,6 +142,15 @@ namespace mariadb
   }
 
 
+  std::shared_ptr<capi::ResultBind> ServerPrepareResult::getResultBind()
+  {
+    if (!resultBind) {
+      resultBind.reset(new capi::ResultBind());
+    }
+    return resultBind;
+  }
+
+
   void ServerPrepareResult::resetParameterTypeHeader()
   {
     this->paramBind.clear();

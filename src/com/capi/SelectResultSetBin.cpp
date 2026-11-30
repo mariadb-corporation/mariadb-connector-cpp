@@ -30,6 +30,8 @@
 #include "ColumnDefinitionCapi.h"
 #include "ExceptionFactory.h"
 #include "SqlStates.h"
+#include <limits>
+#include <algorithm>
 #include "util/ServerPrepareResult.h"
 #include "protocol/capi/BinRowProtocolCapi.h"
 #include "util/StoredResults.h"
@@ -83,7 +85,7 @@ namespace capi
       eofDeprecated(eofDeprecated),
       dataSize(decideStreaming(results)),
       row(new BinRowProtocolCapi(columnsInformation, static_cast<int32_t>(columnsInformation.size()),
-        results->getMaxFieldSize(), options, capiStmtHandle)),
+        results->getMaxFieldSize(), options, capiStmtHandle, spr->getResultBind())),
       statement(results->getStatement()),
       lock(protocol->getLock()),
       columnNameMap(new ColumnNameMap(columnsInformation)),
@@ -117,6 +119,33 @@ namespace capi
   bool SelectResultSetBin::isFullyLoaded() const {
     // result-set is fully loaded when reaching EOF packet.
     return isEof;
+  }
+
+
+  void SelectResultSetBin::cacheCurrentRowAt(std::size_t rowIdx)
+  {
+    auto* binRow= static_cast<capi::BinRowProtocolCapi*>(row.get());
+    // At least 1 byte, so the pointer is never null - for empty(but not NULL) values
+    std::size_t needed= std::max<std::size_t>(binRow->getCurrentRowLength(), 1);
+
+    if (rowsMem.size() <= rowIdx) {
+      rowsMem.resize(rowIdx + 1);
+    }
+    RowMem& rm= rowsMem[rowIdx];
+    // Block of the slot can be reused, if big enough(forward only streaming overwrites the same slots)
+    if (rm.capacity < needed) {
+      rm.mem.reset(new char[needed]);
+      rm.capacity= needed;
+    }
+    binRow->cacheCurrentRow(data[rowIdx], rm.mem.get());
+  }
+
+
+  void SelectResultSetBin::releaseRowsMemory()
+  {
+    data.clear();
+    rowsMem.clear();
+    allRowsMem.reset();
   }
 
 
@@ -166,7 +195,7 @@ namespace capi
           --dataSize;
           growDataArray();
           // Since index of the last row is smaller from dataSize by 1, we have correct index
-          row->cacheCurrentRow(data[dataSize], columnsInformation.size());
+          cacheCurrentRowAt(dataSize);
           rowPointer= 0;
           resetRow();
           ++dataSize;
@@ -291,7 +320,7 @@ namespace capi
       if (dataSize + 1 >= data.size()) {
         growDataArray();
       }
-      row->cacheCurrentRow(data[dataSize], columnsInformation.size());
+      cacheCurrentRowAt(dataSize);
     }
     ++dataSize;
     return true;
@@ -326,6 +355,9 @@ namespace capi
   void SelectResultSetBin::deleteCurrentRowData() {
 
     data.erase(data.begin()+lastRowPointer);
+    if (rowsMem.size() > static_cast<std::size_t>(lastRowPointer)) {
+      rowsMem.erase(rowsMem.begin() + lastRowPointer);
+    }
     dataSize--;
     lastRowPointer= -1;
     previous();
@@ -437,7 +469,7 @@ namespace capi
     checkOut();
     resetVariables();
 
-    data.clear();
+    releaseRowsMemory();
 
     if (statement != nullptr) {
       statement->checkCloseOnCompletion(this);
@@ -1922,7 +1954,7 @@ namespace capi
     checkOut();
     resetVariables();
 
-    data.clear();
+    releaseRowsMemory();
 
     if (statement != nullptr) {
       statement->checkCloseOnCompletion(this);
@@ -1949,9 +1981,23 @@ namespace capi
       lastRowPointer= -1;
       growDataArray(true);
 
-      for (std::size_t rowNum= 0; rowNum < dataSize; ++rowNum) {
-        row->fetchNext();
-        row->cacheCurrentRow(data[rowNum], columnInformationLength);
+      auto* binRow= static_cast<capi::BinRowProtocolCapi*>(row.get());
+      const std::size_t rowMaxLength= capi::ResultBind::getRowCommonLength(columnsInformation);
+
+      if (dataSize > 0 && rowMaxLength <= std::numeric_limits<std::size_t>::max() / dataSize) {
+        // Common case - one allocation for all rows. Row can't take more than max length of its columns
+        char* mem= nullptr;
+        allRowsMem.reset(mem= new char[std::max<std::size_t>(rowMaxLength * dataSize, 1)]);
+        for (std::size_t rowNum= 0; rowNum < dataSize; ++rowNum) {
+          row->fetchNext();
+          mem+= binRow->cacheCurrentRow(data[rowNum], mem);
+        }
+      }
+      else {
+        for (std::size_t rowNum= 0; rowNum < dataSize; ++rowNum) {
+          row->fetchNext();
+          cacheCurrentRowAt(rowNum);
+        }
       }
       for (auto& colInfo : columnsInformation) {
         colInfo->makeLocalCopy();

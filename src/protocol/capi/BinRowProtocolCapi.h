@@ -21,9 +21,11 @@
 #ifndef _BINROWPROTOCOLCAPI_H_
 #define _BINROWPROTOCOLCAPI_H_
 
+#include <memory>
 #include "Consts.h"
 
 #include "com/RowProtocol.h"
+#include "ResultBind.h"
 
 namespace sql
 {
@@ -38,7 +40,8 @@ namespace capi
 class BinRowProtocolCapi final : public RowProtocol {
 
   const std::vector<Shared::ColumnDefinition>& columnInformation;
-  std::vector<MYSQL_BIND> bind;
+  std::shared_ptr<ResultBind> resultBind;
+  std::vector<MYSQL_BIND>& bind;
   MYSQL_STMT* stmt;
   int32_t columnInformationLength;
 
@@ -50,7 +53,8 @@ public:
     int32_t columnInformationLength,
     uint32_t maxFieldSize,
     Shared::Options options,
-    MYSQL_STMT* stmt);
+    MYSQL_STMT* stmt,
+    std::shared_ptr<ResultBind> resultBind);
 
   virtual ~BinRowProtocolCapi();
 
@@ -86,6 +90,12 @@ public:
 
   bool isBinaryEncoded();
   void cacheCurrentRow(std::vector<sql::bytes>& rowDataCache, std::size_t columnCount)/* override*/;
+
+  /* Length of the data of the current row(NULLs and unused part of buffers are not counted) */
+  std::size_t getCurrentRowLength() const;
+  /* Copies the current row to the memory block (at least getCurrentRowLength() bytes), that has to outlive the
+     rowDataCache. Elements of the rowDataCache only reference the block. Returns number of bytes used */
+  std::size_t cacheCurrentRow(std::vector<sql::bytes>& rowDataCache, char* mem);
   };
 
 }

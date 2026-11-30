@@ -19,6 +19,8 @@
 
 
 #include <sstream>
+#include <cstring>
+#include <algorithm>
 
 #include "BinRowProtocolCapi.h"
 
@@ -31,6 +33,7 @@ namespace mariadb
 {
 namespace capi
 {
+
   /**
     * Constructor.
     *
@@ -38,39 +41,24 @@ namespace capi
     * @param columnInformationLength number of columns
     * @param maxFieldSize max field size
     * @param options connection options
+    * @param capiStmtHandle C/C statement handle
+    * @param resultBind bind array with buffers. Normally owned by ServerPrepareResult, to be reused by next executions
     */
    BinRowProtocolCapi::BinRowProtocolCapi(
     std::vector<Shared::ColumnDefinition>& _columnInformation,
     int32_t _columnInformationLength,
     uint32_t _maxFieldSize,
     Shared::Options options,
-    MYSQL_STMT* capiStmtHandle)
+    MYSQL_STMT* capiStmtHandle,
+    std::shared_ptr<ResultBind> _resultBind)
      : RowProtocol(_maxFieldSize, options)
      , columnInformation(_columnInformation)
+     , resultBind(std::move(_resultBind))
+     , bind(resultBind->bind)
      , stmt(capiStmtHandle)
      , columnInformationLength(_columnInformationLength)
   {
-     bind.reserve(mysql_stmt_field_count(stmt));
-
-     for (auto& columnInfo : columnInformation)
-     {
-       length= columnInfo->getLength();
-       maxFieldSize= columnInfo->getMaxLength();
-       //TODO maybe change property type in the ColumnInfo?
-       bind.emplace_back();
-
-       bind.back().buffer_type=   static_cast<enum_field_types>(columnInfo->getColumnType().getType());
-       if (bind.back().buffer_type == MYSQL_TYPE_VARCHAR) {
-         bind.back().buffer_type= MYSQL_TYPE_STRING;
-       }
-       bind.back().buffer_length= static_cast<unsigned long>(columnInfo->getColumnType().binarySize() != 0 ?
-                                                         columnInfo->getColumnType().binarySize() :
-                                                         getLengthMaxFieldSize());
-       bind.back().buffer=        new uint8_t[bind.back().buffer_length];
-       bind.back().length=        &bind.back().length_value;
-       bind.back().is_null=       &bind.back().is_null_value;
-       bind.back().error=         &bind.back().error_value;
-     }
+     resultBind->setup(columnInformation);
      maxFieldSize= 0;
      if (mysql_stmt_bind_result(stmt, bind.data())) {
        throwStmtError(stmt);
@@ -78,11 +66,8 @@ namespace capi
   }
 
 
-   BinRowProtocolCapi::~BinRowProtocolCapi() {
-
-     for (auto& columnBind : bind) {
-       delete[] (uint8_t*)columnBind.buffer;
-     }
+   BinRowProtocolCapi::~BinRowProtocolCapi()
+   {
    }
 
   /**
@@ -1689,13 +1674,39 @@ namespace capi
         rowDataCache.emplace_back(0);
       }
       else {
-        // C/C resets length for fixed size types, so we need to use buffer_lenght in such case as it
-        // should be equal to the that fixed size. Also, we need to keep in mind evil servers that can
-        // forge metadata and send as lenght that is greater than buffer_length.
-        rowDataCache.emplace_back(static_cast<const char*>(b.buffer),
-          b.length_value && b.length_value < b.buffer_length ? b.length_value : b.buffer_length);
+        rowDataCache.emplace_back(static_cast<const char*>(b.buffer), ResultBind::valueLength(b));
       }
     }
+  }
+
+
+  std::size_t BinRowProtocolCapi::getCurrentRowLength() const
+  {
+    std::size_t total= 0;
+    for (auto& b : bind) {
+      total+= ResultBind::valueLength(b);
+    }
+    return total;
+  }
+
+
+  std::size_t BinRowProtocolCapi::cacheCurrentRow(std::vector<sql::bytes>& rowDataCache, char* mem)
+  {
+    char* start= mem;
+    rowDataCache.clear();
+    for (auto& b : bind) {
+      if (b.is_null_value != '\0') {
+        rowDataCache.emplace_back();
+      }
+      else {
+        std::size_t len= ResultBind::valueLength(b);
+        std::memcpy(mem, b.buffer, len);
+        // Non-const pointer makes bytes to only reference the memory, but not to copy and own it
+        rowDataCache.emplace_back(mem, len);
+        mem+= len;
+      }
+    }
+    return static_cast<std::size_t>(mem - start);
   }
 }
 }

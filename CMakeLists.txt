@@ -108,6 +108,7 @@ SET (MACPP_SOURCES src/MariaDbDriver.cpp
                    src/util/Value.cpp
                    src/util/Utils.cpp
                    src/util/String.cpp
+		   src/util/StoredResults.cpp
 
                    src/logger/NoLogger.cpp
                    src/logger/SimpleLogger.cpp
@@ -234,6 +235,7 @@ IF(WIN32)
                    src/util/Utils.h
                    src/util/StateChange.h
                    src/util/String.h
+		   src/util/StoredResults.h
 
                    src/logger/NoLogger.h
                    src/logger/SimpleLogger.h

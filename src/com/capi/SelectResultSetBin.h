@@ -23,6 +23,7 @@
 
 #include <exception>
 #include <vector>
+#include <memory>
 
 // Should go before Consts
 #include "com/capi/ColumnDefinitionCapi.h"
@@ -66,6 +67,16 @@ class SelectResultSetBin final : public SelectResultSet
   MYSQL_STMT* capiStmtHandle;
   std::shared_ptr<StoredResults> storedResults;
   std::vector<std::vector<sql::bytes>> data;
+  /* Elements of the data only reference memory, that is owned by the resultset:
+     - allRowsMem - one block for all rows, when the resultset is cached completely at once
+     - rowsMem[i] - block of the data[i], when rows are cached one by one(streaming) */
+  struct RowMem {
+    std::unique_ptr<char[]> mem;
+    std::size_t capacity= 0;
+  };
+  std::unique_ptr<char[]> allRowsMem;
+  std::vector<RowMem> rowsMem;
+
   mutable int32_t lastRowPointer= -1;
   int32_t resultSetScrollType;
   bool isEof= false; // should got before datatSize
@@ -109,6 +120,9 @@ public:
 
 private:
   void fetchAllResults();
+  /* Caches current row of the C/C stmt handle to the data[rowIdx] using its own block of memory */
+  void cacheCurrentRowAt(std::size_t rowIdx);
+  void releaseRowsMemory();
 
   const char* getErrMessage();
   const char* getSqlState();

@@ -45,78 +45,15 @@ class StoredResults
   std::recursive_mutex lock;
   std::unordered_map<capi::MYSQL_STMT*, SelectResultSet*> pending;
 
-  static void makeLocal(SelectResultSet* rs)
-  {
-    try {
-      rs->cacheCompleteLocally();
-    }
-    catch (std::exception&) {
-      // Nothing we can do here about it
-    }
-  }
+  static void makeLocal(SelectResultSet* rs);
 
 public:
-  void add(capi::MYSQL_STMT* stmt, SelectResultSet* rs)
-  {
-    std::lock_guard<std::recursive_mutex> guard(lock);
-    auto it= pending.find(stmt);
-
-    if (it != pending.end()) {
-      SelectResultSet* previous= it->second;
-      if (previous == rs) {
-        return;
-      }
-      // Normally should not happen - whatever makes previous result unavailable, has to care about its caching
-      pending.erase(it);
-      makeLocal(previous);
-    }
-    pending.emplace(stmt, rs);
-  }
-
-  void remove(capi::MYSQL_STMT* stmt, SelectResultSet* rs)
-  {
-    std::lock_guard<std::recursive_mutex> guard(lock);
-    auto it= pending.find(stmt);
-
-    if (it != pending.end() && it->second == rs) {
-      pending.erase(it);
-    }
-  }
-
+  void add(capi::MYSQL_STMT* stmt, SelectResultSet* rs);
+  void remove(capi::MYSQL_STMT* stmt, SelectResultSet* rs);
   /* Makes resultset of the stmt(if any) to copy its data */
-  void cache(capi::MYSQL_STMT* stmt)
-  {
-    std::lock_guard<std::recursive_mutex> guard(lock);
-    if (pending.empty()) {
-      return;
-    }
-    auto it= pending.find(stmt);
-
-    if (it != pending.end()) {
-      SelectResultSet* rs= it->second;
-      pending.erase(it);
-      makeLocal(rs);
-    }
-  }
-
+  void cache(capi::MYSQL_STMT* stmt);
   /* Makes all registered resultsets to copy their data */
-  void cacheAll()
-  {
-    std::lock_guard<std::recursive_mutex> guard(lock);
-    if (pending.empty()) {
-      return;
-    }
-    std::vector<SelectResultSet*> all;
-
-    all.reserve(pending.size());
-    for (auto& it : pending) {
-      all.push_back(it.second);
-    }
-    pending.clear();
-    for (auto rs : all) {
-      makeLocal(rs);
-    }
-  }
+  void cacheAll();
 };
 
 namespace Shared
