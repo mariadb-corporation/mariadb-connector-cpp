@@ -30,12 +30,10 @@
  */
 
 
-
 #include "PreparedStatement.hpp"
 #include "Connection.hpp"
 #include "Warning.hpp"
 #include "preparedstatementtest.h"
-#include <stdlib.h>
 
 #include <memory>
 

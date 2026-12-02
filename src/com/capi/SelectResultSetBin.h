@@ -27,6 +27,8 @@
 
 // Should go before Consts
 #include "com/capi/ColumnDefinitionCapi.h"
+#include "protocol/capi/RowsCache.h"
+
 #include "Consts.h"
 
 #include "SelectResultSet.h"
@@ -67,15 +69,8 @@ class SelectResultSetBin final : public SelectResultSet
   MYSQL_STMT* capiStmtHandle;
   std::shared_ptr<StoredResults> storedResults;
   std::vector<std::vector<sql::bytes>> data;
-  /* Elements of the data only reference memory, that is owned by the resultset:
-     - allRowsMem - one block for all rows, when the resultset is cached completely at once
-     - rowsMem[i] - block of the data[i], when rows are cached one by one(streaming) */
-  struct RowMem {
-    std::unique_ptr<char[]> mem;
-    std::size_t capacity= 0;
-  };
-  std::unique_ptr<char[]> allRowsMem;
-  std::vector<RowMem> rowsMem;
+  /* Elements of the data only reference memory, that is owned by the resultset, i.e. by this cache */
+  RowsCache rowsCache;
 
   mutable int32_t lastRowPointer= -1;
   int32_t resultSetScrollType;

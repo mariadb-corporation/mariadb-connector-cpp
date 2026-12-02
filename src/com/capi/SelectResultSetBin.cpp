@@ -126,26 +126,14 @@ namespace capi
   {
     auto* binRow= static_cast<capi::BinRowProtocolCapi*>(row.get());
     // At least 1 byte, so the pointer is never null - for empty(but not NULL) values
-    std::size_t needed= std::max<std::size_t>(binRow->getCurrentRowLength(), 1);
-
-    if (rowsMem.size() <= rowIdx) {
-      rowsMem.resize(rowIdx + 1);
-    }
-    RowMem& rm= rowsMem[rowIdx];
-    // Block of the slot can be reused, if big enough(forward only streaming overwrites the same slots)
-    if (rm.capacity < needed) {
-      rm.mem.reset(new char[needed]);
-      rm.capacity= needed;
-    }
-    binRow->cacheCurrentRow(data[rowIdx], rm.mem.get());
+    binRow->cacheCurrentRow(data[rowIdx], rowsCache.alloc(binRow->getCurrentRowLength()));
   }
 
 
   void SelectResultSetBin::releaseRowsMemory()
   {
     data.clear();
-    rowsMem.clear();
-    allRowsMem.reset();
+    rowsCache.clear();
   }
 
 
@@ -240,6 +228,8 @@ namespace capi
 
     if (resultSetScrollType == TYPE_FORWARD_ONLY) {
       dataSize= 0;
+      // Rows of the previous batch are going to be replaced
+      rowsCache.rewind();
     }
     addStreamingValue(fetchSize > 1);
   }
@@ -355,9 +345,6 @@ namespace capi
   void SelectResultSetBin::deleteCurrentRowData() {
 
     data.erase(data.begin()+lastRowPointer);
-    if (rowsMem.size() > static_cast<std::size_t>(lastRowPointer)) {
-      rowsMem.erase(rowsMem.begin() + lastRowPointer);
-    }
     dataSize--;
     lastRowPointer= -1;
     previous();
@@ -1986,8 +1973,7 @@ namespace capi
 
       if (dataSize > 0 && rowMaxLength <= std::numeric_limits<std::size_t>::max() / dataSize) {
         // Common case - one allocation for all rows. Row can't take more than max length of its columns
-        char* mem= nullptr;
-        allRowsMem.reset(mem= new char[std::max<std::size_t>(rowMaxLength * dataSize, 1)]);
+        char* mem= rowsCache.allocBlock(rowMaxLength * dataSize);
         for (std::size_t rowNum= 0; rowNum < dataSize; ++rowNum) {
           row->fetchNext();
           mem+= binRow->cacheCurrentRow(data[rowNum], mem);
