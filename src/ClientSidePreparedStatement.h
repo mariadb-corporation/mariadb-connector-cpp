@@ -37,7 +37,6 @@ class ClientSidePreparedStatement : public BasePrepareStatement
 {
   static Logger* logger;
   Unique::ClientPrepareResult prepareResult;
-  SQLString sqlQuery;
   Shared::ResultSetMetaData resultSetMetaData; /*NULL*/
   Shared::ParameterMetaData parameterMetaData ; /*NULL*/
 

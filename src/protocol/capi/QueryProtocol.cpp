@@ -160,7 +160,7 @@ namespace capi
   }
 
 
-  SQLString& addQueryTimeout(SQLString& sql, int32_t queryTimeout)
+  std::string& addQueryTimeout(std::string& sql, int32_t queryTimeout)
   {
     if (queryTimeout > 0) {
       sql.append("SET STATEMENT max_statement_time=" + std::to_string(queryTimeout) + " FOR ");
@@ -180,18 +180,19 @@ namespace capi
     return estimate;
   }
 
-  inline void appendPart(SQLString& out, const char* query, const QueryPart& part)
+  inline void appendPart(std::string& out, const char* query, const QueryPart& part)
   {
-    StringImp::get(out).append(query + part.first, part.second);
+    out.append(query + part.first, part.second);
   }
 
   void assemblePreparedQueryForExec(
-    SQLString& out,
+    SQLString& assembledQuery,
     ClientPrepareResult* clientPrepareResult,
     std::vector<Unique::ParameterHolder>& parameters,
     Protocol* protocol,
     int32_t queryTimeout)
   {
+    auto& out= StringImp::get(assembledQuery);
     addQueryTimeout(out, queryTimeout);
 
     auto &queryPart= clientPrepareResult->getQueryParts();
@@ -206,7 +207,10 @@ namespace capi
       appendPart(out, query, queryPart[0]);
 
       for (uint32_t i = 0; i < clientPrepareResult->getParamCount(); i++) {
-        parameters[i]->writeTo(out, protocol);
+        // writeTo needs SQLString. TODO: we need to move internally to move processing to std::string.
+        // Would be good that SQLString has a constructor from std::string that would not copy the data,
+        // but just take ownership of it.
+        parameters[i]->writeTo(assembledQuery, protocol);
         appendPart(out, query, queryPart[i + 2]);
       }
       appendPart(out, query, queryPart[clientPrepareResult->getParamCount() + 2]);
@@ -214,7 +218,7 @@ namespace capi
     else {
       appendPart(out, query, queryPart.front());
       for (uint32_t i = 0; i < clientPrepareResult->getParamCount(); i++) {
-        parameters[i]->writeTo(out, protocol);
+        parameters[i]->writeTo(assembledQuery, protocol);
         appendPart(out, query, queryPart[i + 1]);
       }
     }
@@ -241,7 +245,7 @@ namespace capi
 
     SQLString sql;
     try {
-      addQueryTimeout(sql, queryTimeout);
+      addQueryTimeout(StringImp::get(sql), queryTimeout);
       if (clientPrepareResult->getParamCount() == 0
         && !clientPrepareResult->isQueryMultiValuesRewritable()) {
         sql.append(clientPrepareResult->getSql());
@@ -843,7 +847,7 @@ namespace capi
   * @return current index
   * @throws IOException if connection fail
   */
-  std::size_t rewriteQuery(SQLString& pos,
+  std::size_t rewriteQuery(SQLString& assembledQuery,
     const ClientPrepareResult* prepareResult,
     std::size_t currentIndex,
     std::size_t paramCount,
@@ -851,7 +855,8 @@ namespace capi
     Protocol* protocol,
     bool rewriteValues)
   {
-    std::size_t index= currentIndex, capacity= StringImp::get(pos).capacity(), estimatedLength;
+    auto& pos= StringImp::get(assembledQuery);
+    std::size_t index= currentIndex, capacity= pos.capacity(), estimatedLength;
     std::vector<Unique::ParameterHolder> &parameters= parameterList[index++];
 
     const std::vector<QueryPart> &queryParts= prepareResult->getQueryParts();
@@ -870,7 +875,7 @@ namespace capi
       }
 
       for (size_t i= 0; i < paramCount; i++) {
-        parameters[i]->writeTo(pos, protocol);
+        parameters[i]->writeTo(assembledQuery, protocol);
         appendPart(pos, query, queryParts[i + 2]);
       }
       appendPart(pos, query, queryParts[paramCount + 2]);
@@ -897,11 +902,11 @@ namespace capi
         if (knownParameterSize) {
 
           if (checkRemainingSize(pos.length() + staticLength + parameterLength)) {
-            pos.append(';');
+            pos.append(1,';');
             appendPart(pos, query, firstPart);
             appendPart(pos, query, secondPart);
             for (size_t i= 0; i <paramCount; i++) {
-              parameters[i]->writeTo(pos, protocol);
+              parameters[i]->writeTo(assembledQuery, protocol);
               appendPart(pos, query, queryParts[i + 2]);
             }
             appendPart(pos, query, queryParts[paramCount + 2]);
@@ -913,11 +918,11 @@ namespace capi
         }
         else {
 
-          pos.append(';');
+          pos.append(1, ';');
           appendPart(pos, query, firstPart);
           appendPart(pos, query, secondPart);
           for (size_t i= 0; i < paramCount; i++) {
-            parameters[i]->writeTo(pos, protocol);
+            parameters[i]->writeTo(assembledQuery, protocol);
             appendPart(pos, query, queryParts[i +2]);
           }
           appendPart(pos, query, queryParts[paramCount + 2]);
@@ -925,7 +930,6 @@ namespace capi
           break;
         }
       }
-
     }
     else {
       appendPart(pos, query, firstPart);
@@ -934,7 +938,7 @@ namespace capi
       size_t intermediatePartLength= queryParts[1].second;
 
       for (size_t i= 0; i <paramCount; i++) {
-        parameters[i]->writeTo(pos, protocol);
+        parameters[i]->writeTo(assembledQuery, protocol);
         appendPart(pos, query, queryParts[i +2]);
         intermediatePartLength +=queryParts[i +2].second;
       }
@@ -956,11 +960,11 @@ namespace capi
         if (knownParameterSize) {
 
           if (checkRemainingSize(pos.length() + 1 + parameterLength + intermediatePartLength + lastPartLength)) {
-            pos.append(',');
+            pos.append(1, ',');
             appendPart(pos, query, secondPart);
 
             for (size_t i= 0; i <paramCount; i++) {
-              parameters[i]->writeTo(pos, protocol);
+              parameters[i]->writeTo(assembledQuery, protocol);
               appendPart(pos, query, queryParts[i + 2]);
             }
             ++index;
@@ -970,11 +974,11 @@ namespace capi
           }
         }
         else {
-          pos.append(',');
+          pos.append(1,',');
           appendPart(pos, query, secondPart);
 
           for (size_t i= 0; i <paramCount; i++) {
-            parameters[i]->writeTo(pos, protocol);
+            parameters[i]->writeTo(assembledQuery, protocol);
             appendPart(pos, query, queryParts[i +2]);
           }
           ++index;

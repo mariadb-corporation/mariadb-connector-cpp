@@ -36,7 +36,8 @@ typedef std::pair<std::size_t, std::size_t> QueryPart;
 
 class ClientPrepareResult : public PrepareResult
 {
-  const SQLString& sql;
+  // The query text, that queryParts refer to(by offsets). Owned here, so a copy of the object is self-contained
+  const SQLString sql;
   const std::vector<QueryPart> queryParts;
   bool rewriteType;
   uint32_t paramCount;
@@ -51,7 +52,7 @@ class ClientPrepareResult : public PrepareResult
    bool rewriteType);
 
 public:
-  ClientPrepareResult(const ClientPrepareResult& other, const SQLString& sql);
+  ClientPrepareResult(const ClientPrepareResult& other);
 
   static ClientPrepareResult* parameterParts(const SQLString& queryString, bool noBackslashEscapes);
   static bool canAggregateSemiColon(const SQLString& queryString,bool noBackslashEscapes);

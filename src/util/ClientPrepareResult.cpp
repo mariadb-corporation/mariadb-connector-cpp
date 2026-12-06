@@ -42,8 +42,8 @@ namespace mariadb
   }
 
 
-  ClientPrepareResult::ClientPrepareResult(const ClientPrepareResult& other, const SQLString& _sql)
-    : sql(_sql)
+  ClientPrepareResult::ClientPrepareResult(const ClientPrepareResult& other)
+    : sql(other.sql)
     , queryParts(other.queryParts)
     , rewriteType(other.rewriteType)
     , paramCount(other.paramCount)
