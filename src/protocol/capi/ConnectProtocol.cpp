@@ -69,8 +69,10 @@ namespace capi
 
   ConnectProtocol::~ConnectProtocol()
   {
+    // Resultsets, that have not copied their data yet, do that and forget the registry, which is destroyed
+    // together with the protocol
+    storedResults->cacheAll();
     if (connection) {
-      storedResults->cacheAll();
       mysql_close(connection);
     }
   }
@@ -1460,9 +1462,9 @@ namespace capi
   }
 
 
-  const std::shared_ptr<StoredResults>& ConnectProtocol::getStoredResults()
+  StoredResults* ConnectProtocol::getStoredResults()
   {
-    return storedResults;
+    return storedResults.get();
   }
 
   void ConnectProtocol::setActiveStreamingResult(Results* _activeStreamingResult)

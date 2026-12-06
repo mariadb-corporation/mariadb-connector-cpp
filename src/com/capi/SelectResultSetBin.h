@@ -67,7 +67,9 @@ class SelectResultSetBin final : public SelectResultSet
   Shared::Options options;
   Protocol* protocol; // should got before datatSize
   MYSQL_STMT* capiStmtHandle;
-  std::shared_ptr<StoredResults> storedResults;
+  // Not null only while the resultset is registered in the protocol's registry. The registry is owned by the protocol,
+  // and it makes all registered resultsets to cache their data(and thus to forget it) before it is destroyed
+  StoredResults* storedResults= nullptr;
   std::vector<std::vector<sql::bytes>> data;
   /* Elements of the data only reference memory, that is owned by the resultset, i.e. by this cache */
   RowsCache rowsCache;
@@ -98,7 +100,7 @@ class SelectResultSetBin final : public SelectResultSet
   SelectResultSetBin& operator=(const SelectResultSetBin& other) = delete;
   // This method is dataSize initializer, but the idea is that it stores result if needed and that should go before row initialization
   // so row's constructor knows max_length for each column. This is needed for more optimal buffer allocation for each column
-  std::size_t decideStreaming(Results* results);
+  std::size_t decideStreaming(Results* results, ServerPrepareResult* spr);
 
 public:
 
@@ -383,8 +385,11 @@ public:
   bool isBinaryEncoded();
   void realClose(bool noLock= false);
   void cacheCompleteLocally();
+  /* To be called only by StoredResults, after it has removed the resultset from its registry */
+  void cacheCompleteLocallyUnregistered();
 private:
   void forgetStoredResults();
+  void cacheData();
   };
 
 }

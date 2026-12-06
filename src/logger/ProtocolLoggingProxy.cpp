@@ -745,7 +745,7 @@ namespace mariadb
 	void ProtocolLoggingProxy::skipAllResults() {
 		protocol->skipAllResults();
 	}
-	const std::shared_ptr<StoredResults>& ProtocolLoggingProxy::getStoredResults() {
+	StoredResults* ProtocolLoggingProxy::getStoredResults() {
 		return protocol->getStoredResults();
 	}
 	void ProtocolLoggingProxy::skipAllResults(ServerPrepareResult* spr) {

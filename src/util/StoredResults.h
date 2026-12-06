@@ -23,9 +23,8 @@
 
 #include <mutex>
 #include <unordered_map>
-#include <vector>
 
-#include "SelectResultSet.h"
+#include "com/capi/SelectResultSetBin.h"
 
 namespace sql
 {
@@ -38,28 +37,25 @@ namespace mariadb
    its connection is closed/reset. Thus everything doing that, has to call cache/cacheAll first, to make
    affected resultsets to copy their data. That lets not to make that copy for each resultset(CONCPP-138)
 
-   The object is shared between the protocol and resultsets, since a resultset may outlive the connection */
+   The object is owned by the protocol. The protocol's destructor calls cacheAll, which makes all registered resultsets
+   to copy their data and to forget the registry, so a resultset never uses it after the protocol is gone */
 class StoredResults
 {
-  // Recursive since resultset unregisters itself in the course of the caching
-  std::recursive_mutex lock;
-  std::unordered_map<capi::MYSQL_STMT*, SelectResultSet*> pending;
+  // Held while resultsets are being cached, so a resultset can't be destroyed in the middle of that - its destructor
+  // waits in remove(). Thus nothing called from there may use this object - the resultset is already unregistered
+  std::mutex lock;
+  std::unordered_map<capi::MYSQL_STMT*, capi::SelectResultSetBin*> pending;
 
-  static void makeLocal(SelectResultSet* rs);
+  static void makeLocal(capi::SelectResultSetBin* rs);
 
 public:
-  void add(capi::MYSQL_STMT* stmt, SelectResultSet* rs);
-  void remove(capi::MYSQL_STMT* stmt, SelectResultSet* rs);
+  void add(capi::MYSQL_STMT* stmt, capi::SelectResultSetBin* rs);
+  void remove(capi::MYSQL_STMT* stmt, capi::SelectResultSetBin* rs);
   /* Makes resultset of the stmt(if any) to copy its data */
   void cache(capi::MYSQL_STMT* stmt);
   /* Makes all registered resultsets to copy their data */
   void cacheAll();
 };
-
-namespace Shared
-{
-  typedef std::shared_ptr<sql::mariadb::StoredResults> StoredResults;
-}
 
 }
 }

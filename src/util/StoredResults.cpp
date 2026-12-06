@@ -24,10 +24,10 @@ namespace sql
 {
 namespace mariadb
 {
-  void StoredResults::makeLocal(SelectResultSet* rs)
+  void StoredResults::makeLocal(capi::SelectResultSetBin* rs)
   {
     try {
-      rs->cacheCompleteLocally();
+      rs->cacheCompleteLocallyUnregistered();
     }
     catch (std::exception&) {
       // Nothing we can do here about it
@@ -35,13 +35,13 @@ namespace mariadb
   }
 
   
-  void StoredResults::add(capi::MYSQL_STMT* stmt, SelectResultSet* rs)
+  void StoredResults::add(capi::MYSQL_STMT* stmt, capi::SelectResultSetBin* rs)
   {
-    std::lock_guard<std::recursive_mutex> guard(lock);
+    std::lock_guard<std::mutex> guard(lock);
     auto it= pending.find(stmt);
 
     if (it != pending.end()) {
-      SelectResultSet* previous= it->second;
+      capi::SelectResultSetBin* previous= it->second;
       if (previous == rs) {
         return;
       }
@@ -53,9 +53,9 @@ namespace mariadb
   }
 
 
-  void StoredResults::remove(capi::MYSQL_STMT* stmt, SelectResultSet* rs)
+  void StoredResults::remove(capi::MYSQL_STMT* stmt, capi::SelectResultSetBin* rs)
   {
-    std::lock_guard<std::recursive_mutex> guard(lock);
+    std::lock_guard<std::mutex> guard(lock);
     auto it= pending.find(stmt);
 
     if (it != pending.end() && it->second == rs) {
@@ -66,14 +66,14 @@ namespace mariadb
   /* Makes resultset of the stmt(if any) to copy its data */
   void StoredResults::cache(capi::MYSQL_STMT* stmt)
   {
-    std::lock_guard<std::recursive_mutex> guard(lock);
+    std::lock_guard<std::mutex> guard(lock);
     if (pending.empty()) {
       return;
     }
     auto it= pending.find(stmt);
 
     if (it != pending.end()) {
-      SelectResultSet* rs= it->second;
+      capi::SelectResultSetBin* rs= it->second;
       pending.erase(it);
       makeLocal(rs);
     }
@@ -82,11 +82,11 @@ namespace mariadb
   /* Makes all registered resultsets to copy their data */
   void StoredResults::cacheAll()
   {
-    std::lock_guard<std::recursive_mutex> guard(lock);
+    std::lock_guard<std::mutex> guard(lock);
     if (pending.empty()) {
       return;
     }
-    std::vector<SelectResultSet*> all;
+    std::vector<capi::SelectResultSetBin*> all;
 
     all.reserve(pending.size());
     for (auto& it : pending) {
@@ -97,11 +97,6 @@ namespace mariadb
       makeLocal(rs);
     }
   }
-
-namespace Shared
-{
-  typedef std::shared_ptr<sql::mariadb::StoredResults> StoredResults;
-}
 
 }
 }

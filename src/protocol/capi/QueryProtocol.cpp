@@ -190,8 +190,6 @@ namespace capi
     ClientPrepareResult* clientPrepareResult,
     std::vector<Unique::ParameterHolder>& parameters,
     Protocol* protocol,
-    std::vector<Shared::ParameterHolder>& parameters,
-    Protocol* protocol,
     int32_t queryTimeout)
   {
     addQueryTimeout(out, queryTimeout);

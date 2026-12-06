@@ -42,17 +42,22 @@ namespace mariadb
 {
 namespace capi
 {
-  std::size_t SelectResultSetBin::decideStreaming(Results* results) {
+  std::size_t SelectResultSetBin::decideStreaming(Results* results, ServerPrepareResult* spr) {
     if (fetchSize == 0 || callableResult) {
       data.reserve(10);
       if (mysql_stmt_store_result(capiStmtHandle)) {
         throwStmtError(capiStmtHandle);
       }
+      // This has to be run after the call to mysql_stmt_store_result, otherwise we don't get max length
+      // info we requested from C/C (CONCPP-160).
+      spr->reReadColumnInfo();
+      columnsInformation= spr->getColumns();
       streaming= false;
       resetVariables();
       return static_cast<std::size_t>(mysql_stmt_num_rows(capiStmtHandle));
     }
     else {
+      columnsInformation= spr->getColumns();
       protocol->setActiveStreamingResult(results);
       protocol->removeHasMoreResults();// TODO: do we actually needed here and at all?
       data.reserve(std::max(10, fetchSize)); // Same
@@ -75,7 +80,6 @@ namespace capi
                                          bool callableResult,
                                          bool eofDeprecated)
     : SelectResultSet(results->getFetchSize()),
-      columnsInformation(spr->getColumns()),
       options(protocol->getOptions()),
       protocol(protocol),
       capiStmtHandle(spr->getStatementId()),
@@ -83,7 +87,7 @@ namespace capi
       callableResult(callableResult),
       noBackslashEscapes(protocol->noBackslashEscapes()),
       eofDeprecated(eofDeprecated),
-      dataSize(decideStreaming(results)),
+      dataSize(decideStreaming(results, spr)),
       row(new BinRowProtocolCapi(columnsInformation, static_cast<int32_t>(columnsInformation.size()),
         results->getMaxFieldSize(), options, capiStmtHandle, spr->getResultBind())),
       statement(results->getStatement()),
@@ -1953,6 +1957,20 @@ namespace capi
   void SelectResultSetBin::cacheCompleteLocally() {
 
     forgetStoredResults();
+    cacheData();
+  }
+
+
+  /* For the StoredResults, that has already removed the resultset from its registry, and thus the resultset must not
+     call it back(the registry is locked at that moment) */
+  void SelectResultSetBin::cacheCompleteLocallyUnregistered() {
+
+    storedResults= nullptr;
+    cacheData();
+  }
+
+  /* If something called from this function into StoredResults registry, it will deadlock */
+  void SelectResultSetBin::cacheData() {
 
     if (data.size()) {
       // we have already it cached
@@ -1998,7 +2016,7 @@ namespace capi
   {
     if (storedResults) {
       storedResults->remove(capiStmtHandle, this);
-      storedResults.reset();
+      storedResults= nullptr;
     }
   }
 }
