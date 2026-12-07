@@ -65,7 +65,14 @@ namespace mariadb
       // Normally I would expect application to take care of that, and destroys statement objects before connection
       // Probably a good solution would be to have a weak pointer to the protocol
       if (statementId->mysql != nullptr) {
-        unProxiedProtocol->forceReleasePrepareStatement(statementId);
+        try {
+          // It can throw - bad idea in destructor.
+          unProxiedProtocol->forceReleasePrepareStatement(statementId);
+        }
+        catch (std::exception& /*e*/) {
+          // Can do nothing any more really. But would be good to log it, if logger was available.
+        }
+
       }
       else {
         // If do this while connected and connection is busy - this can break the protocol

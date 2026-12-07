@@ -713,7 +713,6 @@ IF(WIN32)
                                     -DFILE_OUT=${CMAKE_CURRENT_SOURCE_DIR}/wininstall/binaries_dir.xml
                                     -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/ConfigureFile.cmake
                        )
-    ADD_SUBDIRECTORY(wininstall)
   ENDIF()
 ELSE()
   IF(APPLE)
@@ -758,6 +757,9 @@ ENDIF()
 
 # Packaging
 INCLUDE(packaging)
+IF(WITH_MSI)
+  ADD_SUBDIRECTORY(wininstall)
+ENDIF()
 MESSAGE(STATUS "License File: ${CPACK_RESOURCE_FILE_LICENSE}")
 MESSAGE(STATUS "ReadMe File: ${CPACK_PACKAGE_DESCRIPTION_FILE}")
 MESSAGE(STATUS "Source Package Filename: ${CPACK_SOURCE_PACKAGE_FILE_NAME}.${CPACK_SOURCE_GENERATOR}")

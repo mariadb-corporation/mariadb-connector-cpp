@@ -979,7 +979,7 @@ namespace capi
 
           for (size_t i= 0; i <paramCount; i++) {
             parameters[i]->writeTo(assembledQuery, protocol);
-            appendPart(pos, query, queryParts[i +2]);
+            appendPart(pos, query, queryParts[i + 2]);
           }
           ++index;
           break;
