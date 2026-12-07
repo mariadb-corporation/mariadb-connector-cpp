@@ -2746,7 +2746,7 @@ void preparedstatement::rewriteParsedQueries()
 /* Helper for odbc530_storeResultError - number of the server side prepared statements open on the server */
 static int32_t preparedStmtCount(sql::Statement* st)
 {
-  std::unique_ptr<sql::ResultSet> rs(st->executeQuery("SHOW GLOBAL STATUS LIKE 'Prepared_stmt_count'"));
+  ResultSet rs(st->executeQuery("SHOW GLOBAL STATUS LIKE 'Prepared_stmt_count'"));
   if (!rs->next()) {
     return -1;
   }
@@ -2779,7 +2779,8 @@ void preparedstatement::concpp201_storeResultError()
     }
 
     pstmt.reset(sspsCon->prepareStatement("SELECT 1"/*failingQuery*/));
-    pstmt->executeQuery();
+    res.reset(pstmt->executeQuery());
+    res.reset();
     // this failed at the attempt to close the statement.
     pstmt.reset();
   }
