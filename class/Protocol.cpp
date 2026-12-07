@@ -26,6 +26,7 @@
 #include "lru/pscache.h"
 
 #include "Protocol.h"
+#include "StoredResults.h"
 #include "Results.h"
 #include "ClientPrepareResult.h"
 #include "ServerPrepareResult.h"
@@ -106,6 +107,8 @@ namespace mariadb
 
   void Protocol::unsyncedReset()
   {
+    // Reset invalidates all statement handles, thus resultsets that did not copy their rows have to do it now
+    storedResults->cacheAll();
     if (mysql_reset_connection(connection.get()))
     {
       // I wonder if connection in this case may stay ok, and we shouldn't clear the cache anyway
@@ -120,6 +123,14 @@ namespace mariadb
     std::lock_guard<std::mutex> localScopeLock(lock);
     cmdPrologue();
     unsyncedReset();
+  }
+
+  Protocol::~Protocol()
+  {
+    // Resultsets, that have not copied their data yet, do that and forget the registry, which is destroyed together with the protocol
+    if (storedResults) {
+      storedResults->cacheAll();
+    }
   }
 
   /**
@@ -138,6 +149,7 @@ namespace mariadb
     , serverPrepareStatementCache(psCache)
     , txIsolationVarName(trIsolVarName ? trIsolVarName : "")
   {
+    storedResults.reset(new StoredResults());
     if (defaultDb) {
       database.assign(defaultDb);
     }
@@ -961,6 +973,8 @@ namespace mariadb
     std::lock_guard<std::mutex> localScopeLock(lock);
     cmdPrologue();
 
+    // The handle can be shared with other statement(PS cache), whose resultset still can own the rows of the handle
+    storedResults->cache(serverPrepareResult->getStatementId());
     if (mysql_stmt_execute(serverPrepareResult->getStatementId()) != 0) {
       throwStmtError(serverPrepareResult->getStatementId());
     }
@@ -1258,6 +1272,8 @@ namespace mariadb
   {
     // We need lock only if still connected. if we get disconnected after we read "connected" flag - still no big deal
     bool needLock= connected;
+    // Resultset, that has not copied its rows yet, has to do that, as they go away with the handle
+    storedResults->cache(statementId);
     if (!needLock || lock.try_lock()) {
       unblockConnection();
       // If connection is closed - we still need to call mysql_stmt_close to deallocate C/C stmt handle
@@ -1881,6 +1897,7 @@ namespace mariadb
   void Protocol::closeSocket()
   {
     try {
+      storedResults->cacheAll();
       connection.reset();
     }
     catch (std::exception& ) {
@@ -1983,6 +2000,7 @@ namespace mariadb
   {
     if (connection) {
       try {
+        storedResults->cacheAll();
         connection.reset();
       }catch (std::exception&){
 

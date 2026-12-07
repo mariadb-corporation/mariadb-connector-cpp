@@ -33,7 +33,13 @@ namespace mariadb
   ServerPrepareResult::~ServerPrepareResult()
   {
     if (statementId) {
-      connection->forceReleasePrepareStatement(statementId);
+      try {
+        // It can throw - bad idea in destructor.
+        connection->forceReleasePrepareStatement(statementId);
+      }
+      catch (std::exception& /*e*/) {
+        // Can do nothing any more really.
+      }
     }
   }
   /**

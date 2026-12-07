@@ -35,6 +35,7 @@
 #include "PreparedStatement.h"
 #include "ResultSetMetaData.h"
 #include "Protocol.h"
+#include "StoredResults.h"
 
 #ifdef max
 # undef max
@@ -76,6 +77,12 @@ namespace mariadb
       dataSize= static_cast<std::size_t>(mysql_stmt_num_rows(capiStmtHandle));
       resetVariables();
       row= new BinRow(columnsInformation, columnInformationLength, capiStmtHandle);
+      if (dataSize > 0) {
+        // The rows belong to the C/C stmt handle, that can be taken for something else(executed by another statement
+        // sharing it via PS cache, closed, etc) while the resultset is still in use
+        storedResults= protocol->getStoredResults();
+        storedResults->add(capiStmtHandle, this);
+      }
     }
     else {
       protocol->setActiveStreamingResult(results);
@@ -88,6 +95,7 @@ namespace mariadb
 
   ResultSetBin::~ResultSetBin()
   {
+    forgetStoredResults();
     if (!isFullyLoaded()) {
       try
       {
@@ -124,6 +132,33 @@ namespace mariadb
 
 
   void ResultSetBin::cacheCompleteLocally()
+  {
+    forgetStoredResults();
+    cacheData();
+  }
+
+
+  void ResultSetBin::cacheCompleteLocallyUnregistered()
+  {
+    storedResults= nullptr;
+    if (isClosedFlag) {
+      // Nothing to preserve
+      return;
+    }
+    cacheData();
+  }
+
+
+  void ResultSetBin::forgetStoredResults()
+  {
+    if (storedResults != nullptr) {
+      storedResults->remove(capiStmtHandle, this);
+      storedResults= nullptr;
+    }
+  }
+
+
+  void ResultSetBin::cacheData()
   {
     if (data.size()) {
       // we have already it cached
@@ -785,6 +820,7 @@ namespace mariadb
   void ResultSetBin::realClose(bool noLock)
   {
     isClosedFlag= true;
+    forgetStoredResults();
     if (!isEof) {
       try {
         while (!isEof) {

@@ -26,6 +26,7 @@
 #include "ServerPrepareResult.h"
 #include "interface/Exception.h"
 #include "Protocol.h"
+#include "StoredResults.h"
 #include "interface/ResultSet.h"
 
 
@@ -180,6 +181,7 @@ namespace mariadb
     if (param != nullptr) {
       mysql_stmt_bind_param(serverPrepareResult->getStatementId(), param);
     }
+    guard->getStoredResults()->cache(serverPrepareResult->getStatementId());
     int32_t rc= mysql_stmt_execute(serverPrepareResult->getStatementId());
     serverPrepareResult->softReset();
     clearBatch();

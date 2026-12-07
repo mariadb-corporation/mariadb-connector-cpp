@@ -54,6 +54,8 @@ SQLString&   addTxIsolationName2Query(SQLString& query, enum IsolationLevel txIs
 SQLString&   addQueryTimeout(SQLString& sql, int32_t queryTimeout);
 
 
+class StoredResults;
+
 class Protocol
 {
   std::mutex lock;
@@ -76,6 +78,9 @@ class Protocol
   bool          explicitClosed= false;
   SQLString     database;
  
+  // Registry of the binary resultsets, that have not copied their data from C/C stmt handle yet. Has to outlive the PS cache,
+  // since destruction of ServerPrepareResult objects(that are in the cache) uses it
+  std::unique_ptr<StoredResults> storedResults;
   std::unique_ptr<Cache<std::string, ServerPrepareResult>> serverPrepareStatementCache;
 
   int64_t serverCapabilities= 0;
@@ -118,7 +123,8 @@ public:
   static const int64_t MAX_PACKET_LENGTH;
   static bool checkRemainingSize(int64_t newQueryLen);
 
-  ~Protocol() {}
+  ~Protocol();
+  StoredResults* getStoredResults() { return storedResults.get(); }
   Protocol(MYSQL* connectedHandle, const char*  defaultDb, Cache<std::string,
     ServerPrepareResult> *psCache= nullptr, /* Temporary before move things here */const char *trIsolVarName= nullptr,
     enum IsolationLevel txIsolation= TRANSACTION_REPEATABLE_READ);

@@ -32,6 +32,7 @@
 namespace mariadb
 {
 class ServerPrepareResult;
+class StoredResults;
 struct memBuf;
 
 extern "C"
@@ -47,11 +48,15 @@ extern "C"
 class ResultSetBin : public ResultSet
 {
   friend int defaultResultCallback(void* data, uint32_t column, unsigned char **row, const unsigned char* end);
+  friend class StoredResults;
 
   bool callableResult= false;
   MYSQL_STMT* capiStmtHandle;
   std::unique_ptr<MYSQL_BIND[]> resultBind;
   std::vector<std::unique_ptr<int8_t[]>> cache;
+  // Not null only while the resultset is registered in the protocol's registry. The registry is owned by the protocol,
+  // and it makes all registered resultsets to cache their data(and thus to forget it) before it is destroyed
+  StoredResults* storedResults= nullptr;
 
   std::map<std::size_t, ResultCodec*> resultCodec;
   // For NULL value C/C may call back even for those columns which we haven't marked as dummy. Thus atm we either always need a codec for each column
@@ -76,6 +81,11 @@ public:
 private:
   void flushPendingServerResults();
   void cacheCompleteLocally() override;
+  // To be called only by StoredResults, after it has removed the resultset from its registry
+  void cacheCompleteLocallyUnregistered();
+  // The actual copy of the data. If something called from it into StoredResults registry, it will deadlock
+  void cacheData();
+  void forgetStoredResults();
 
   const char* getErrMessage();
   const char* getSqlState();
