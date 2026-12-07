@@ -2431,7 +2431,7 @@ void preparedstatement::concpp172_executeAfterFailedBatch()
 /* Helper for odbc530_storeResultError - number of the server side prepared statements open on the server */
 static int32_t preparedStmtCount(sql::Statement* st)
 {
-  std::unique_ptr<sql::ResultSet> rs(st->executeQuery("SHOW GLOBAL STATUS LIKE 'Prepared_stmt_count'"));
+  ResultSet rs(st->executeQuery("SHOW GLOBAL STATUS LIKE 'Prepared_stmt_count'"));
   if (!rs->next()) {
     return -1;
   }

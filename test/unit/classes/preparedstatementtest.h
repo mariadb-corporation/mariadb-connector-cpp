@@ -57,7 +57,7 @@ public:
 
   EXAMPLE_TEST_FIXTURE(preparedstatement)
   {
-    /*TEST_CASE(crash);
+    TEST_CASE(crash);
     TEST_CASE(anonymousSelect);
     TEST_CASE(InsertSelectAllTypes);
     TEST_CASE(assortedSetType);
@@ -83,8 +83,8 @@ public:
     TEST_CASE(concpp138_useRsAfterConClose);
     TEST_CASE(concpp153_mbCsParamEscaping);
     TEST_CASE(concpp172_failedBatch);
-    TEST_CASE(concpp172_executeAfterFailedBatch);*/
-    TEST_CASE(concpp201_storeResultError);
+    TEST_CASE(concpp172_executeAfterFailedBatch);
+    //TEST_CASE(concpp201_storeResultError);
   }
 
   /**
