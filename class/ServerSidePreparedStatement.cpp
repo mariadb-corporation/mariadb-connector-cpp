@@ -322,7 +322,7 @@ namespace mariadb
       throw SQLException("Invalid parameter number");
     }
 
-    parColCodec.insert({param, callback});
+    parColCodec[param]= callback;
     if (parRowCallback == nullptr && parColCodec.size() == 1) {
       // Needed not to overwrite callback with row check
       mysql_stmt_attr_set(serverPrepareResult->getStatementId(), STMT_ATTR_CB_USER_DATA, (void*)this);
