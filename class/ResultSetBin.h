@@ -53,7 +53,6 @@ class ResultSetBin : public ResultSet
   bool callableResult= false;
   MYSQL_STMT* capiStmtHandle;
   std::unique_ptr<MYSQL_BIND[]> resultBind;
-  std::vector<std::unique_ptr<int8_t[]>> cache;
   // Not null only while the resultset is registered in the protocol's registry. The registry is owned by the protocol,
   // and it makes all registered resultsets to cache their data(and thus to forget it) before it is destroyed
   StoredResults* storedResults= nullptr;

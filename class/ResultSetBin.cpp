@@ -59,8 +59,7 @@ namespace mariadb
     : ResultSet(guard, results, spr->getColumns()),
       callableResult(callable),
       capiStmtHandle(spr->getStatementId()),
-      resultBind(nullptr),
-      cache(mysql_stmt_field_count(spr->getStatementId()))
+      resultBind(nullptr)
   {
     if (fetchSize == 0 || callableResult) {
       data.reserve(callable ? 1 : 10);
@@ -182,10 +181,26 @@ namespace mariadb
       // Probably is better to make a copy
       MYSQL_BIND *bind= br->getDefaultBind();
 
-      for (std::size_t i= 0; i < cache.size(); ++i)
-      {
-        cache[i].reset(new int8_t[bind[i].buffer_length * dataSize]);
-        bind[i].buffer= cache[i].get();
+      // Values of a column from all rows go one after another(C/C fetches them right to the place), and columns
+      // are parts of the single block, owned by the rowsCache. Start of each column is aligned, since getters read
+      // numbers directly from the values' memory
+      constexpr std::size_t colAlign= alignof(std::max_align_t);
+      std::size_t total= 0;
+      std::vector<std::size_t> colOffset(columnInformationLength);
+
+      for (int32_t i= 0; i < columnInformationLength; ++i) {
+        const std::size_t colSize= static_cast<std::size_t>(bind[i].buffer_length) * dataSize;
+        if (bind[i].buffer_length != 0 && colSize / bind[i].buffer_length != dataSize) {
+          throw std::bad_alloc();
+        }
+        colOffset[i]= total;
+        total+= (colSize + colAlign - 1) / colAlign * colAlign;
+      }
+      // Nothing is referencing memory of the previous attempt - data is empty
+      rowsCache.clear();
+      char* block= rowsCache.allocBlock(total);
+      for (int32_t i= 0; i < columnInformationLength; ++i) {
+        bind[i].buffer= block + colOffset[i];
       }
       std::size_t rowNr= 0;
       mysql_stmt_bind_result(capiStmtHandle, bind);
@@ -194,7 +209,7 @@ namespace mariadb
         //br->cacheCurrentRow(data[rowNr], columnsInformation.size());
         auto& rowDataCache= data[rowNr];
         rowDataCache.clear();
-        for (std::size_t i= 0; i < cache.size(); ++i)
+        for (int32_t i= 0; i < columnInformationLength; ++i)
         {
           auto& b= bind[i];
           if (b.is_null_value != '\0') {
@@ -253,7 +268,7 @@ namespace mariadb
           --dataSize;
           growDataArray();
           // Since index of the last row is smaller from dataSize by 1, we have correct index
-          row->cacheCurrentRow(data[dataSize], columnsInformation.size());
+          cacheCurrentRowAt(dataSize);
           rowPointer= 0;
           resetRow();
           ++dataSize;
@@ -317,7 +332,7 @@ namespace mariadb
       if (dataSize + 1 >= data.size()) {
         growDataArray();
       }
-      row->cacheCurrentRow(data[dataSize], columnsInformation.size());
+      cacheCurrentRowAt(dataSize);
     }
     ++dataSize;
     return true;
@@ -837,7 +852,7 @@ namespace mariadb
     checkOut();
     resetVariables();
 
-    data.clear();
+    releaseRows();
 
     if (statement != nullptr) {
       statement= nullptr;

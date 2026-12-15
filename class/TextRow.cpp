@@ -20,6 +20,7 @@
 
 #include <sstream>
 #include <array>
+#include <cstring>
 
 #include "TextRow.h"
 
@@ -754,5 +755,38 @@ namespace mariadb
    for (std::size_t i= 0; i < columnCount; ++i) {
      rowDataCache.emplace_back(lengthArr[i], rowData[i]);
    }
+ }
+
+
+ std::size_t TextRow::getCurrentRowLength() const
+ {
+   std::size_t total= 0;
+   if (rowData != nullptr && capiResults) {
+     for (unsigned int i= 0; i < mysql_num_fields(capiResults.get()); ++i) {
+       if (rowData[i] != nullptr) {
+         total+= lengthArr[i];
+       }
+     }
+   }
+   return total;
+ }
+
+
+ std::size_t TextRow::cacheCurrentRow(std::vector<mariadb::bytes_view>& rowDataCache, std::size_t columnCount, char* mem)
+ {
+   char* start= mem;
+   rowDataCache.clear();
+   for (std::size_t i= 0; i < columnCount; ++i) {
+     if (rowData[i] == nullptr) {
+       rowDataCache.emplace_back();
+     }
+     else {
+       std::memcpy(mem, rowData[i], lengthArr[i]);
+       // Wraps the memory of the block, but does not own it
+       rowDataCache.emplace_back(static_cast<const char*>(mem), static_cast<std::size_t>(lengthArr[i]));
+       mem+= lengthArr[i];
+     }
+   }
+   return static_cast<std::size_t>(mem - start);
  }
 } // namespace mariadb

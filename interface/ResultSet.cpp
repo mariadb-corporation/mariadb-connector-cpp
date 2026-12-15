@@ -226,7 +226,7 @@ namespace mariadb
     checkOut();
     resetVariables();
 
-    data.clear();
+    releaseRows();
 
     if (statement != nullptr) {
       statement= nullptr;
@@ -542,8 +542,23 @@ namespace mariadb
 
     if (resultSetScrollType == TYPE_FORWARD_ONLY) {
       dataSize= 0;
+      // Rows of the previous batch are going to be replaced
+      rowsCache.rewind();
     }
     addStreamingValue(fetchSize > 1);
+  }
+
+
+  void ResultSet::cacheCurrentRowAt(std::size_t rowIdx)
+  {
+    row->cacheCurrentRow(data[rowIdx], columnsInformation.size(), rowsCache.alloc(row->getCurrentRowLength()));
+  }
+
+
+  void ResultSet::releaseRows()
+  {
+    data.clear();
+    rowsCache.clear();
   }
 
   // It has to be const, because it's called by getters, and properties it changes are mutable

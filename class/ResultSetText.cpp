@@ -209,7 +209,7 @@ namespace mariadb
           --dataSize;
           growDataArray();
           // Since index of the last row is smaller from dataSize by 1, we have correct index
-          row->cacheCurrentRow(data[dataSize], columnsInformation.size());
+          cacheCurrentRowAt(dataSize);
           // If we were at some position - it becomes 0, if we were not - then we are not
           if (rowPointer > 0) {
             rowPointer= 0;
@@ -267,7 +267,7 @@ namespace mariadb
       if (dataSize + 1 >= data.size()) {
         growDataArray();
       }
-      row->cacheCurrentRow(data[dataSize], columnsInformation.size());
+      cacheCurrentRowAt(dataSize);
     }
     ++dataSize;
 
@@ -764,7 +764,7 @@ namespace mariadb
     checkOut();
     resetVariables();
 
-    data.clear();
+    releaseRows();
 
     if (statement != nullptr) {
       statement= nullptr;

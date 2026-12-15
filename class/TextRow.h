@@ -62,6 +62,8 @@ public:
 
   bool isBinaryEncoded();
   void cacheCurrentRow(std::vector<mariadb::bytes_view>& rowData, std::size_t columnCount);
+  std::size_t getCurrentRowLength() const;
+  std::size_t cacheCurrentRow(std::vector<mariadb::bytes_view>& rowDataCache, std::size_t columnCount, char* mem);
 
   //bool get(MYSQL_BIND* bind, const ColumnDefinition* columnInfo, uint64_t offset);
 };

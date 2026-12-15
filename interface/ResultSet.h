@@ -29,6 +29,7 @@
 
 #include "CArray.h"
 #include "Row.h"
+#include "RowsCache.h"
 #include "ColumnDefinition.h"
 #include "pimpls.h"
 
@@ -61,6 +62,8 @@ protected:
   int32_t         rowPointer=             -1;
   mutable int32_t lastRowPointer=         -1;
   std::vector<std::vector<mariadb::bytes_view>> data;
+  // Elements of the data may only reference memory, that is owned by this cache
+  RowsCache rowsCache;
   std::size_t dataSize=           0; //Should go after data
   bool        noBackslashEscapes= false;
   // we don't create buffers for all columns without call. Thus has to be mutable while getters are const
@@ -196,6 +199,10 @@ protected:
 
   void resetRow() const;
   void checkObjectRange(int32_t position) const;
+  /* Caches current row of the C/C handle to the data[rowIdx], using the memory of the rowsCache */
+  void cacheCurrentRowAt(std::size_t rowIdx);
+  /* Drops cached rows and releases their memory */
+  void releaseRows();
 
 public:
   bool isNull(int32_t columnIndex) const;

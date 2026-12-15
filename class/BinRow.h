@@ -70,6 +70,8 @@ public:
 
   bool isBinaryEncoded();
   void cacheCurrentRow(std::vector<bytes_view>& rowDataCache, std::size_t columnCount);
+  std::size_t getCurrentRowLength() const;
+  std::size_t cacheCurrentRow(std::vector<bytes_view>& rowDataCache, std::size_t columnCount, char* mem);
   MYSQL_BIND* getDefaultBind() { return bind.data(); }
   };
 

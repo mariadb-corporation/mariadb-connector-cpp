@@ -122,6 +122,8 @@ IF(WIN32)
                           class/Parameter.h
                           class/Protocol.h
                           class/StoredResults.h
+                          class/RowsCache.h
+                          class/ResultBind.h
                           interface/PreparedStatement.h
                           interface/PrepareResult.h
                           interface/Row.h

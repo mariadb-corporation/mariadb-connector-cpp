@@ -1117,4 +1117,43 @@ namespace mariadb
       }
     }
   }
+
+
+  // Values are kept 8-byte aligned in the block - getters read numbers directly from the value's memory
+  static inline std::size_t alignedBufferLength(const MYSQL_BIND& b)
+  {
+    return (static_cast<std::size_t>(b.buffer_length) + 7) & ~static_cast<std::size_t>(7);
+  }
+
+
+  std::size_t BinRow::getCurrentRowLength() const
+  {
+    std::size_t total= 0;
+    for (auto& b : bind) {
+      if (b.is_null_value == '\0') {
+        total+= alignedBufferLength(b);
+      }
+    }
+    return total;
+  }
+
+
+  std::size_t BinRow::cacheCurrentRow(std::vector<bytes_view>& rowDataCache, std::size_t /*columnCount*/, char* mem)
+  {
+    char* start= mem;
+    rowDataCache.clear();
+    for (auto& b : bind) {
+      if (b.is_null_value != '\0') {
+        rowDataCache.emplace_back();
+      }
+      else {
+        b.buffer= mem;
+        mysql_stmt_fetch_column(stmt, &b, static_cast<unsigned int>(&b - &bind[0]), 0);
+        // Wraps the memory of the block, but does not own it
+        rowDataCache.emplace_back(static_cast<const char*>(mem), static_cast<std::size_t>(b.buffer_length));
+        mem+= alignedBufferLength(b);
+      }
+    }
+    return static_cast<std::size_t>(mem - start);
+  }
 } // namespace mariadb

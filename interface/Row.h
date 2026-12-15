@@ -131,6 +131,11 @@ public:
 
   virtual bool isBinaryEncoded()=0;
   virtual void cacheCurrentRow(std::vector<bytes_view>& rowData, std::size_t columnCount)=0;
+  /* Size of the memory block cacheCurrentRow(rowData, columnCount, mem) needs for the current row */
+  virtual std::size_t getCurrentRowLength() const=0;
+  /* Copies the current row to the memory block(at least getCurrentRowLength() bytes), that has to outlive the rowData.
+     Elements of the rowData only reference the block. NULL values are the empty views. Returns number of bytes used */
+  virtual std::size_t cacheCurrentRow(std::vector<bytes_view>& rowData, std::size_t columnCount, char* mem)=0;
   inline bool lastValueWasNull() { return (lastValueNull & BIT_LAST_FIELD_NULL) != 0; }
 
 protected:
