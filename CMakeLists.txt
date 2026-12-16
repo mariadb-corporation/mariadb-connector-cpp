@@ -115,6 +115,7 @@ IF(WIN32)
                           class/Parameter.h
                           class/Protocol.h
                           class/StoredResults.h
+                          class/ChunkArena.h
                           class/RowsCache.h
                           class/ResultBind.h
                           interface/PreparedStatement.h

@@ -21,69 +21,14 @@
 #ifndef _ROWSCACHE_H_
 #define _ROWSCACHE_H_
 
-#include <algorithm>
-#include <cstddef>
-#include <deque>
-
-#include "CArray.h"
+#include "ChunkArena.h"
 
 namespace mariadb
 {
 
 /* Memory storage for the rows data cached by a resultset. Rows are only appended, and the memory they
-   take is not individually released - all of it is freed by clear(), or recycled by rewind().
-   Memory consists of chunks, that never move once allocated, thus pointers returned by alloc*() stay valid until
-   clear()/rewind(). std::deque is used for the chunks, because bytes can't be moved(and copy is deep), and
-   the deque does not relocate its elements on growth */
-class RowsCache
-{
-  static constexpr std::size_t DEFAULT_CHUNK_SIZE= 16384;
-
-  std::deque<bytes> chunks;
-  // Number of bytes already taken from the last chunk
-  std::size_t used= 0;
-
-public:
-  /* Returns memory for n bytes. Never null - zero length request still gets 1 byte, so that empty(but not NULL)
-     values can be distinguished by pointers */
-  char* alloc(std::size_t n)
-  {
-    n= std::max<std::size_t>(n, 1);
-    if (chunks.empty() || static_cast<std::size_t>(chunks.back().length) - used < n) {
-      chunks.emplace_back(static_cast<int64_t>(std::max(n, DEFAULT_CHUNK_SIZE)));
-      used= 0;
-    }
-    char* ptr= chunks.back().arr + used;
-    used+= n;
-    return ptr;
-  }
-
-  /* Same as alloc(), but if a new chunk is needed, it is exactly n bytes big. Good for the cases when the total
-     size is known upfront, so no memory is wasted */
-  char* allocBlock(std::size_t n)
-  {
-    n= std::max<std::size_t>(n, 1);
-    chunks.emplace_back(static_cast<int64_t>(n));
-    used= n;
-    return chunks.back().arr;
-  }
-
-  /* Invalidates all previously allocated memory, but keeps the first chunk for the reuse. For the cases, when
-     the cached rows are replaced by other rows(forward only streaming) */
-  void rewind()
-  {
-    if (chunks.size() > 1) {
-      chunks.erase(chunks.begin() + 1, chunks.end());
-    }
-    used= 0;
-  }
-
-  void clear()
-  {
-    chunks.clear();
-    used= 0;
-  }
-};
+   take is not individually released - all of it is freed by clear(), or recycled by rewind(). See ChunkArena */
+typedef ChunkArena RowsCache;
 
 }
 #endif
