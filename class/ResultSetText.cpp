@@ -19,8 +19,6 @@
 
 
 #include <vector>
-#include <array>
-#include <sstream>
 #include <algorithm>
 
 #include "ResultSetText.h"
@@ -29,7 +27,6 @@
 #include "ColumnDefinition.h"
 #include "interface/Row.h"
 #include "Exception.h"
-#include "class/BinRow.h"
 #include "class/TextRow.h"
 #include "interface/PreparedStatement.h"
 #include "ResultSetMetaData.h"

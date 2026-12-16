@@ -18,8 +18,6 @@
 *************************************************************************************/
 
 
-#include <sstream>
-
 #include "BinRow.h"
 
 #include "ColumnDefinition.h"
@@ -680,23 +678,30 @@ namespace mariadb
 
   SQLString makeStringFromTimeStruct(const MYSQL_TIME* mt, enum_field_types type, size_t decimals)
   {
-    std::ostringstream out;
+    SQLString out;
     if (mt->neg != 0)
     {
-      out << "-";
+      out.append(1, '-');
     }
 
     switch (type) {
     case MYSQL_TYPE_TIMESTAMP:
     case MYSQL_TYPE_DATETIME:
     case MYSQL_TYPE_DATE:
-      out << mt->year << "-" << (mt->month < 10 ? "0" : "") << mt->month << "-" << (mt->day < 10 ? "0" : "") << mt->day;
+      out.append(std::to_string(mt->year)).append(1, '-');
+      appendTwoDigits(out, mt->month);
+      out.append(1, '-');
+      appendTwoDigits(out, mt->day);
       if (type == MYSQL_TYPE_DATE) {
         break;
       }
-      out << " ";
+      out.append(1, ' ');
     case MYSQL_TYPE_TIME:
-      out << (mt->hour < 10 ? "0" : "") << mt->hour << ":" << (mt->minute < 10 ? "0" : "") << mt->minute << ":" << (mt->second < 10 ? "0" : "") << mt->second;
+      appendTwoDigits(out, mt->hour);
+      out.append(1, ':');
+      appendTwoDigits(out, mt->minute);
+      out.append(1, ':');
+      appendTwoDigits(out, mt->second);
 
       if (mt->second_part != 0 && decimals > 0)
       {
@@ -708,7 +713,7 @@ namespace mariadb
         }
         size_t padZeros= std::min(decimals, 6 - digits.length());
 
-        out << ".";
+        out.append(1, '.');
 
         if (digits.length() + padZeros > 6)
         {
@@ -716,17 +721,17 @@ namespace mariadb
         }
 
         while (padZeros--) {
-          out << "0";
+          out.append(1, '0');
         }
 
-        out << digits.c_str();
+        out.append(digits);
       }
       break;
     default:
       // clang likes options for all enum members. Other types should not normally happen here. Probably would be better to throw here an exception
       return emptyStr;
     }
-    return out.str();
+    return out;
   }
 
 
@@ -773,9 +778,7 @@ namespace mariadb
           year += 1900;
         }
       }
-      std::ostringstream result;
-      result << year << "-01-01";
-      return result.str();
+      return std::to_string(year) + "-01-01";
     }
     default:
       throw SQLException(

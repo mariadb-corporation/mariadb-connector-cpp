@@ -18,7 +18,6 @@
 *************************************************************************************/
 
 
-#include <sstream>
 #include <array>
 #include <cstring>
 
@@ -194,9 +193,7 @@ namespace mariadb
          year +=1900;
        }
      }
-     std::ostringstream result;
-     result << year << "-01-01";
-     return result.str();
+     return std::to_string(year) + "-01-01";
    }
    default:
    {
@@ -343,23 +340,23 @@ namespace mariadb
        }
      }
 
-     std::ostringstream timestamp;
-     std::locale C("C");
-     timestamp.imbue(C);
+     Timestamp timestamp(std::to_string(timestampsPart[0]));
+     timestamp.append(1, '-');
+     appendTwoDigits(timestamp, timestampsPart[1]);
+     timestamp.append(1, '-');
+     appendTwoDigits(timestamp, timestampsPart[2]);
+     timestamp.append(1, ' ');
+     appendTwoDigits(timestamp, timestampsPart[3]);
+     timestamp.append(1, ':');
+     appendTwoDigits(timestamp, timestampsPart[4]);
+     timestamp.append(1, ':');
+     appendTwoDigits(timestamp, timestampsPart[5]);
 
-     timestamp << timestampsPart[0] << "-";
-     timestamp << (timestampsPart[1] < 10 ? "0" : "") << timestampsPart[1] << "-";
-     timestamp << (timestampsPart[2] < 10 ? "0" : "") << timestampsPart[2] << " ";
-     timestamp << (timestampsPart[3] < 10 ? "0" : "") << timestampsPart[3] << ":";
-     timestamp << (timestampsPart[4] < 10 ? "0" : "") << timestampsPart[4] << ":";
-     timestamp << (timestampsPart[5] < 10 ? "0" : "") << timestampsPart[5];
-     
      if (timestampsPart[6] > 0) {
-       /*<< (nanosStr.length() < 9 ? std::string(9 - nanosStr.length(), '0') : "")*/
-       timestamp << "." << nanosStr;
+       timestamp.append(1, '.').append(nanosStr);
      }
 
-     return Timestamp(timestamp.str());
+     return timestamp;
    }
    case MYSQL_TYPE_TIME:
    {

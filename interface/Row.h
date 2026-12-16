@@ -21,7 +21,7 @@
 #ifndef _ROW_H_
 #define _ROW_H_
 
-#include <sstream>
+#include <istream>
 #include <vector>
 #include <memory>
 #include <cstdint>

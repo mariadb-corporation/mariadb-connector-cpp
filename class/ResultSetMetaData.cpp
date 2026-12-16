@@ -17,7 +17,6 @@
    51 Franklin St., Fifth Floor, Boston, MA 02110, USA
 *************************************************************************************/
 
-#include "ma_odbc.h"
 #include "ResultSetMetaData.h"
 #include "ColumnDefinition.h"
 #include "Exception.h"

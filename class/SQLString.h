@@ -33,6 +33,15 @@ namespace mariadb
   typedef SQLString Timestamp;
   typedef SQLString BigDecimal;
 
+  /* Appends number with at least 2 digits, e.g. for date/time components */
+  inline void appendTwoDigits(SQLString& out, unsigned int val)
+  {
+    if (val < 10) {
+      out.append(1, '0');
+    }
+    out.append(std::to_string(val));
+  }
+
   inline SQLString& ltrim(SQLString& str)
   {
     auto first= std::find_if(str.begin(), str.end(), [](unsigned char c){ return !std::isspace(c); });
