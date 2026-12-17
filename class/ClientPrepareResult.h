@@ -42,7 +42,8 @@ class ClientPrepareResult : public PrepareResult
   Backtick
   };
 
-  const SQLString& sql;
+  // Owned copy - queryParts are offsets in it, and clones of the statement must not depend on the original text
+  const SQLString sql;
   const std::vector<std::pair<std::size_t, std::size_t>> queryParts;
   bool rewriteType= false;
   uint32_t paramCount= 0;

@@ -184,7 +184,7 @@ namespace mariadb
     */
   SQLString BinRow::getInternalString(const ColumnDefinition* columnInfo)
   {
-    return std::move(convertToString(fieldBuf.arr, columnInfo));
+    return convertToString(fieldBuf.arr, columnInfo);
   }
 
   /**

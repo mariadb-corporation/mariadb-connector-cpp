@@ -990,6 +990,8 @@ namespace mariadb
     std::lock_guard<std::mutex> localScopeLock(lock);
     cmdPrologue();
     auto& query= serverPrepareResult->getSql();
+    // The handle can be shared with other statement(PS cache), whose resultset still can own the rows of the handle
+    storedResults->cache(serverPrepareResult->getStatementId());
     if (mariadb_stmt_execute_direct(serverPrepareResult->getStatementId(), query.c_str(), query.length()) != 0) {
       throwStmtError(serverPrepareResult->getStatementId());
     }
@@ -1057,6 +1059,7 @@ namespace mariadb
       // **************************************************************************************
       // send BULK
       // **************************************************************************************
+      storedResults->cache(statementId);
       mysql_stmt_execute(statementId);
 
       try {
@@ -1510,6 +1513,7 @@ namespace mariadb
   {
     //std::lock_guard<std::mutex> localScopeLock(lock);
     MYSQL_STMT *stmt= spr->getStatementId();
+    storedResults->cache(stmt);
     rc= mysql_stmt_next_result(stmt);
 
     if (rc == 0) {
@@ -1544,6 +1548,7 @@ namespace mariadb
   {
     if (hasMoreResults()) {
       auto stmt= spr->getStatementId();
+      storedResults->cache(stmt);
       while (mysql_stmt_more_results(stmt)) mysql_stmt_next_result(stmt);
       return;
       // Server and session can be changed

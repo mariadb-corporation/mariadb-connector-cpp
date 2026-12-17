@@ -567,7 +567,7 @@ namespace mariadb
       out.append(query.c_str() + queryPart.front().first, queryPart.front().second);
       for (uint32_t i= 0; i < clientPrepareResult->getParamCount(); i++) {
         Parameter::toString(conn, out, parameters[i]);
-        out.append(query.c_str() + queryPart[i + 1].first, queryPart[i + 2].second);
+        out.append(query.c_str() + queryPart[i + 1].first, queryPart[i + 1].second);
       }
     }
   }

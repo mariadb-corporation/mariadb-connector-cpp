@@ -26,6 +26,7 @@
 #include "ServerPrepareResult.h"
 #include "interface/Exception.h"
 #include "Protocol.h"
+#include "StoredResults.h"
 #include "interface/ResultSet.h"
 
 
@@ -76,6 +77,7 @@ namespace mariadb
       mysql_stmt_bind_param(serverPrepareResult->getStatementId(), param);
     }
     auto& query= serverPrepareResult->getSql();
+    guard->getStoredResults()->cache(serverPrepareResult->getStatementId());
     int32_t rc= mariadb_stmt_execute_direct(serverPrepareResult->getStatementId(), query.c_str(), query.length());
     if ( rc == 0)
     {

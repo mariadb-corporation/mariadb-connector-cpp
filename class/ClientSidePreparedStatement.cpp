@@ -85,8 +85,8 @@ namespace mariadb
   ClientSidePreparedStatement* ClientSidePreparedStatement::clone(Protocol* _connection)
   {
     ClientSidePreparedStatement* clone= new ClientSidePreparedStatement(_connection, resultSetScrollType, noBackslashEscapes);
-    clone->sql= sql;
     clone->prepareResult.reset(new ClientPrepareResult(*prepareResult));
+    clone->sql= &clone->prepareResult->getSql();
     clone->metadata.reset(new ResultSetMetaData(*metadata));
     return clone;
   }
