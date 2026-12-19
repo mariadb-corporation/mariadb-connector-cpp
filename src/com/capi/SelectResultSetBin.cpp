@@ -254,7 +254,7 @@ namespace capi
   {
     switch (row->fetchNext()) {
     case 1: {
-      SQLString err("Internal error: most probably fetch on not yet executed statment handle. ");
+      SQLString err("Internal error: most probably fetch on not yet executed statement handle. ");
       unsigned int nativeErrno = getErrNo();
       err.append(getErrMessage());
       throw SQLException(err, "HY000", nativeErrno );
